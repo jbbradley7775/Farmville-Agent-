@@ -1,0 +1,75 @@
+# Farmville, VA market-intelligence agent configuration
+market:
+  name: "Farmville, VA"
+  zip: "23901"
+  county_fips: "51147"        # Prince Edward County, VA
+  county_name: "Prince Edward County, VA"
+
+storage:
+  dir: ./data
+  vector_backend: chroma       # chroma | local  (local = numpy file store, zero extra deps)
+
+embeddings:
+  provider: sentence-transformers   # sentence-transformers | openai | voyage | ollama | hash
+  model: all-MiniLM-L6-v2           # openai: text-embedding-3-small · voyage: voyage-3.5-lite · ollama: nomic-embed-text
+
+llm:
+  provider: anthropic          # anthropic | openai | ollama  (ollama = fully local, free)
+  model: claude-sonnet-5-5     # openai: gpt-4.1-mini · ollama: llama3.1
+  base_url: ""                 # optional override, e.g. http://localhost:11434/v1 for ollama
+
+alerts:
+  pct_change_threshold: 5.0    # flag any metric that moves more than this % period-over-period
+  webhook_url: ""              # optional Slack/Teams/Discord webhook for change alerts
+
+http:
+  user_agent: "FarmvilleMarketAgent/1.0 (research use)"
+  timeout: 40
+
+sources:
+  # ---- Web pages: fetched, chunked, embedded. extract_metrics=true asks the LLM to pull numbers into the metrics DB.
+  pages:
+    - {url: "https://www.farmvilleva.com/214/GIS-Maps", tag: town_gis}
+    - {url: "https://www.farmvilleva.com/213/Comprehensive-Plan", tag: town_planning}
+    - {url: "https://www.farmvilleva.com/383/Planned-Unit-Development-PUD", tag: town_planning}
+    - {url: "https://www.farmvilleva.com/313/Zoning-Applications-Fees", tag: town_planning}
+    - {url: "https://www.farmvilleva.com/129/Agendas-Minutes", tag: town_meetings}
+    - {url: "https://www.farmvilleva.com/390/Bids-RFPs", tag: town_bids}
+    - {url: "https://www.redfin.com/city/7013/VA/Farmville/housing-market", tag: redfin, extract_metrics: true}
+    - {url: "https://www.realtor.com/local/market/virginia/prince-edward-county/farmville", tag: realtor, extract_metrics: true}
+
+  # ---- PDFs linked from the GIS page (text extracted if pypdf is installed)
+  pdfs:
+    - {url: "https://www.farmvilleva.com/DocumentCenter/View/518", title: "Farmville Zoning Map", tag: town_gis}
+    - {url: "https://www.farmvilleva.com/DocumentCenter/View/513", title: "Existing Land Use Map", tag: town_gis}
+
+  # ---- Town ArcGIS Experience app: discovers its layers and tracks feature counts (parcels, structures, addresses...)
+  arcgis_experiences:
+    - {item_id: "f0ddae8440004153a4df01231b281db9", tag: town_gis}
+
+  # ---- News feeds (free, no key)
+  rss:
+    - {url: "https://farmvilleherald.com/feed/", tag: news_local}
+    - {url: "https://news.google.com/rss/search?q=Farmville+Virginia+real+estate&hl=en-US&gl=US&ceid=US:en", tag: news}
+    - {url: "https://news.google.com/rss/search?q=%22Prince+Edward+County%22+Virginia+development&hl=en-US&gl=US&ceid=US:en", tag: news}
+    - {url: "https://news.google.com/rss/search?q=Farmville+VA+data+center+OR+rezoning+OR+housing&hl=en-US&gl=US&ceid=US:en", tag: news}
+
+  # ---- Free structured datasets (time series -> metrics DB -> change detection)
+  datasets:
+    realtor_zip: true          # Realtor.com research CSV, ZIP 23901 (listing price, inventory, DOM, price cuts)
+    realtor_county: true       # Realtor.com research CSV, Prince Edward County
+    zillow_zhvi_zip: true      # Zillow Home Value Index, ZIP 23901
+    fred_mortgage: true        # 30-yr fixed mortgage rate (FRED)
+    census_acs: true           # ACS 5-yr: median value, income, rent, tenure for ZCTA 23901
+    census_acs_year: 2024
+    redfin_city_tracker: false # Redfin Data Center city TSV (very large download; turn on for monthly runs)
+
+  # ---- HasData (paid API; activates automatically when HASDATA_API_KEY is set and the `hasdata` CLI is on PATH)
+  hasdata:
+    news_queries:
+      - "Farmville VA real estate"
+      - "Prince Edward County Virginia development"
+      - "Farmville Virginia commercial property"
+    news_window: "qdr:w"       # past week
+    redfin_listing_zips: ["23901"]
+    scrape_fallback: true      # use HasData web-scraping when a page blocks direct fetches (e.g. realtor.com)

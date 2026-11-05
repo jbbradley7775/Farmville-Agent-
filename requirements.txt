@@ -1,0 +1,14 @@
+# core (required)
+requests>=2.31
+pyyaml>=6.0
+beautifulsoup4>=4.12
+numpy>=1.26
+
+# vector database (recommended; falls back to a local numpy store if missing)
+chromadb>=0.5
+
+# local embeddings (default provider; skip if you use openai/voyage/ollama embeddings)
+sentence-transformers>=3.0
+
+# PDF text extraction for town zoning / land-use maps (optional)
+pypdf>=4.0

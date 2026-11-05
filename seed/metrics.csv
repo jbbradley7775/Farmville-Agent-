@@ -1,0 +1,22 @@
+source,geo,name,period,value,unit
+redfin_page,"Farmville, VA",median_sale_price,2026-09,274869,usd
+redfin_page,"Farmville, VA",median_sale_price,2025-09,260046,usd
+redfin_page,"Farmville, VA",homes_sold,2026-09,18,count
+redfin_page,"Farmville, VA",homes_sold,2025-09,17,count
+redfin_page,"Farmville, VA",median_days_on_market,2026-09,24,days
+redfin_page,"Farmville, VA",median_days_on_market,2025-09,41,days
+redfin_page,"Farmville, VA",sale_to_list_ratio,2026-09,99.5,pct
+redfin_page,"Farmville, VA",sale_to_list_ratio,2025-09,96.9,pct
+redfin_page,"Farmville, VA",pct_sold_above_list,2026-09,27.8,pct
+redfin_page,"Farmville, VA",pct_sold_above_list,2025-09,5.9,pct
+redfin_page,"Farmville, VA",median_price_per_sqft_3mo,2026-09,185,usd
+redfin_page,"Farmville, VA",compete_score,2026-09,53,score
+realtor_via_propmetrics,23901,median_listing_price,2026-05,370000,usd
+realtor_via_propmetrics,23901,active_listing_count,2026-05,74,count
+realtor_via_propmetrics,23901,median_days_on_market,2026-05,63,days
+movoto,"Farmville, VA",median_listing_price,2026-10,339000,usd
+movoto,"Farmville, VA",median_days_on_market,2026-10,98,days
+movoto,"Farmville, VA",active_listing_count,2026-10,63,count
+movoto,"Farmville, VA",median_listing_price_per_square_foot,2026-10,208,usd
+realtytrac,23901,median_listing_price,2025-05,307400,usd
+realtytrac,23901,median_listing_price,2026-04,299900,usd

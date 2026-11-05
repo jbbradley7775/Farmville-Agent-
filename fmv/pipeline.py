@@ -1,0 +1,189 @@
+"""Refresh pipeline: fetch every source -> index docs -> store metrics -> detect changes -> brief -> alert."""
+import csv
+import json
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+import requests
+
+from . import sources as S
+from .llm import LLM, LLMUnavailable
+from .store import KnowledgeBase, MetricsDB
+
+
+def _jobs(cfg, http, llm):
+    src = cfg["sources"]
+    ds = src.get("datasets", {})
+    for p in src.get("pages", []):
+        yield f"page {p['url']}", lambda p=p: S.fetch_page(http, cfg, p, llm)
+    for p in src.get("pdfs", []):
+        yield f"pdf {p['title']}", lambda p=p: S.fetch_pdf(http, cfg, p)
+    for a in src.get("arcgis_experiences", []):
+        yield f"arcgis {a['item_id']}", lambda a=a: S.fetch_arcgis_experience(http, cfg, a)
+    for r in src.get("rss", []):
+        yield f"rss {r['url'][:70]}", lambda r=r: S.fetch_rss(http, cfg, r)
+    if ds.get("realtor_zip"):
+        yield "realtor.com research (zip)", lambda: S.fetch_realtor(http, cfg, "zip")
+    if ds.get("realtor_county"):
+        yield "realtor.com research (county)", lambda: S.fetch_realtor(http, cfg, "county")
+    if ds.get("zillow_zhvi_zip"):
+        yield "zillow zhvi", lambda: S.fetch_zillow_zhvi(http, cfg)
+    if ds.get("fred_mortgage"):
+        yield "fred mortgage30", lambda: S.fetch_fred(http, cfg)
+    if ds.get("census_acs"):
+        yield "census acs", lambda: S.fetch_census(http, cfg)
+    if ds.get("redfin_city_tracker"):
+        yield "redfin data center", lambda: S.fetch_redfin_tracker(http, cfg)
+    if S.hasdata_ready():
+        yield "hasdata google-news", lambda: S.fetch_hasdata_news(cfg)
+        yield "hasdata redfin listings", lambda: S.fetch_hasdata_listings(cfg)
+
+
+def detect_metric_moves(db: MetricsDB, threshold: float, only_sources: set | None = None):
+    moves = []
+    for source, geo, name in db.series_keys():
+        if only_sources and source not in only_sources:
+            continue
+        rows = db.latest_two(source, geo, name)
+        if len(rows) < 2 or not rows[1][1]:
+            continue
+        (p1, v1, unit), (p0, v0, _) = rows
+        if unit in ("pct", "ratio"):          # rates move in points, not percent-of-percent
+            delta = (v1 - v0) * (100 if unit == "ratio" and abs(v1) <= 2 else 1)
+            label, hit = "pts", abs(delta) >= threshold / 2
+        else:
+            delta = (v1 - v0) / abs(v0) * 100
+            label, hit = "%", abs(delta) >= threshold
+        if hit:
+            moves.append({"source": source, "geo": geo, "name": name, "from": (p0, v0), "to": (p1, v1),
+                          "pct": delta, "label": label, "unit": unit})
+    return sorted(moves, key=lambda m: -abs(m["pct"]))
+
+
+def refresh(cfg: dict, only: str | None = None, verbose: bool = True) -> dict:
+    db = MetricsDB(cfg)
+    kb = KnowledgeBase(cfg, db)
+    llm = LLM(cfg)
+    http = S.Http(cfg)
+    stats = {"docs_new": 0, "docs_changed": 0, "metrics": 0, "errors": [], "touched_sources": set()}
+    log = print if verbose else (lambda *a, **k: None)
+
+    for label, job in _jobs(cfg, http, llm if llm.available() else None):
+        if only and only.lower() not in label.lower():
+            continue
+        try:
+            docs, metrics = job()
+            for d in docs:
+                status = kb.add_document(d)
+                if status == "new":
+                    stats["docs_new"] += 1
+                    if d["tag"].startswith("news") or d["tag"] == "listing":
+                        db.add_event("new_item", d["tag"], d["title"], d.get("published", ""), d["url"])
+                elif status == "changed":
+                    stats["docs_changed"] += 1
+                    db.add_event("page_changed", d["tag"], f"Page updated: {d['title']}", "", d["url"])
+            n = db.upsert_metrics(metrics)
+            stats["metrics"] += n
+            stats["touched_sources"].update(m["source"] for m in metrics)
+            log(f"  ok   {label}: {len(docs)} docs, {n} metric points")
+        except Exception as e:  # noqa: BLE001
+            stats["errors"].append(f"{label}: {e}")
+            log(f"  FAIL {label}: {str(e)[:160]}")
+            if verbose and cfg.get("_debug"):
+                traceback.print_exc()
+
+    moves = detect_metric_moves(db, cfg["alerts"]["pct_change_threshold"], stats["touched_sources"]) if stats["touched_sources"] else []
+    for m in moves[:30]:
+        db.add_event("metric_move", m["source"], f"{m['name']} ({m['geo']}) {m['pct']:+.1f}{m['label']}",
+                     f"{m['from'][0]}: {m['from'][1]:,.2f} -> {m['to'][0]}: {m['to'][1]:,.2f} {m['unit']}")
+    stats["moves"] = moves
+    stats["touched_sources"] = sorted(stats["touched_sources"])
+    db.log_run(json.dumps({k: v for k, v in stats.items() if k != "moves"}, default=str))
+    log(f"Done: {stats['docs_new']} new docs, {stats['docs_changed']} changed pages, {stats['metrics']} metric points, "
+        f"{len(moves)} notable moves, {len(stats['errors'])} source errors. Vector store holds {kb.vs.count()} chunks.")
+    return stats
+
+
+# --------------------------------------------------------------------------- briefing
+BRIEF_SYSTEM = ("You are a commercial and residential real-estate market analyst covering Farmville, Virginia "
+                "(Town of Farmville, ZIP 23901, Prince Edward County). Write tight, factual briefings for a CRE professional. "
+                "Cite the source and period for every number. Point out conflicting figures between sources instead of "
+                "averaging them. Never invent numbers.")
+
+
+def build_briefing(cfg: dict, days: int = 7) -> Path:
+    db = MetricsDB(cfg)
+    kb = KnowledgeBase(cfg, db)
+    events = db.recent_events(days)
+    key = ["median_sale_price", "median_listing_price", "median_days_on_market", "active_listing_count",
+           "home_value_index", "sale_to_list", "homes_sold", "mortgage30us", "price_reduced_count"]
+    snapshot = []
+    for k in key:
+        rows = db.history(k, limit=6)
+        snapshot += rows
+    context = kb.search("Farmville Virginia housing market trend development rezoning data center news", k=10)
+    out_dir = Path(cfg["storage"]["dir"]) / "briefings"
+    out_dir.mkdir(exist_ok=True)
+    path = out_dir / f"briefing-{datetime.now():%Y-%m-%d}.md"
+    llm = LLM(cfg)
+    prompt = (f"Write this week's Farmville market briefing (today is {datetime.now():%B %d, %Y}). Sections: "
+              "1) Headline takeaways (3-5 bullets) 2) Residential market metrics with direction of change "
+              "3) Commercial / development pipeline & local news 4) Rates & macro 5) What changed since last run "
+              "6) Watch list. Keep it under 700 words.\n\n"
+              f"RECENT EVENTS (last {days} days):\n{json.dumps(events[:60], indent=1)}\n\n"
+              f"METRIC SNAPSHOT:\n{json.dumps(snapshot, indent=1)}\n\n"
+              "RETRIEVED CONTEXT:\n" + "\n---\n".join(c["text"][:1500] for c in context))
+    try:
+        body = llm.complete(BRIEF_SYSTEM, prompt, max_tokens=2500)
+    except LLMUnavailable:
+        body = _template_briefing(events, snapshot)
+    path.write_text(f"# Farmville, VA Market Briefing - {datetime.now():%B %d, %Y}\n\n{body}\n")
+    kb.add_document({"url": f"briefing://{path.name}", "title": path.stem, "text": body, "source": "briefing",
+                     "tag": "briefing", "published": datetime.now().strftime("%Y-%m-%d")})
+    return path
+
+
+def _template_briefing(events, snapshot):
+    lines = ["_(No LLM key configured - raw summary.)_", "", "## Metric snapshot", "",
+             "| Source | Geo | Metric | Period | Value |", "|---|---|---|---|---|"]
+    lines += [f"| {r['source']} | {r['geo']} | {r['name']} | {r['period']} | {r['value']:,.2f} {r['unit']} |" for r in snapshot]
+    lines += ["", "## Recent events", ""]
+    lines += [f"- **{e['kind']}** [{e['source']}] {e['title']} {e['detail']} {e['url']}" for e in events[:40]] or ["- none"]
+    return "\n".join(lines)
+
+
+def send_alert(cfg: dict, stats: dict):
+    url = cfg["alerts"].get("webhook_url")
+    if not url or not (stats.get("moves") or stats.get("docs_changed")):
+        return
+    txt = "*Farmville market agent*: " + "; ".join(
+        f"{m['name']} {m['pct']:+.1f}{m['label']} ({m['source']})" for m in stats["moves"][:8])
+    if stats.get("docs_changed"):
+        txt += f" | {stats['docs_changed']} watched pages changed"
+    try:
+        requests.post(url, json={"text": txt, "content": txt}, timeout=20)
+    except Exception as e:  # noqa: BLE001
+        print(f"[warn] webhook failed: {e}")
+
+
+# --------------------------------------------------------------------------- seed
+def load_seed(cfg: dict, seed_dir: str) -> None:
+    db = MetricsDB(cfg)
+    kb = KnowledgeBase(cfg, db)
+    seed = Path(seed_dir)
+    for md in sorted(seed.glob("*.md")):
+        text = md.read_text()
+        first = text.splitlines()[0].lstrip("# ").strip()
+        url = f"seed://{md.name}"  # distinct from the live URL so a live refresh never overwrites the seed snapshot
+        tag = next((ln.split(":", 1)[1].strip() for ln in text.splitlines() if ln.lower().startswith("tag:")), "seed")
+        st = kb.add_document({"url": url, "title": first, "text": text, "source": "seed", "tag": tag, "published": "2026-11-03"})
+        print(f"  {st:9} {md.name}")
+    mfile = seed / "metrics.csv"
+    if mfile.exists():
+        rows = list(csv.DictReader(mfile.open()))
+        n = db.upsert_metrics(rows)
+        print(f"  loaded {n} seed metric points")
+        for m in detect_metric_moves(db, cfg["alerts"]["pct_change_threshold"], {r["source"] for r in rows}):
+            db.add_event("metric_move", m["source"], f"{m['name']} ({m['geo']}) {m['pct']:+.1f}{m['label']}",
+                         f"{m['from'][0]}: {m['from'][1]:,.2f} -> {m['to'][0]}: {m['to'][1]:,.2f} {m['unit']}")
