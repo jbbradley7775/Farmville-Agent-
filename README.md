@@ -24,6 +24,8 @@ A RAG agent that keeps track of the Farmville, Virginia real-estate market (Town
 | Census ACS 5-yr (ZCTA 23901) | free API | Median value, income, rent, tenure, vacancy |
 | Redfin Data Center city tracker | free (large) TSV | Monthly closed-sale stats (off by default) |
 | Farmville Herald and Google News RSS | free RSS | Local news on development, data center, rezoning |
+| Farmville Area Chamber of Commerce news and events pages | direct fetch | Page-change alerts (new events, business news) |
+| `imports/listings/*.csv` | you add rows | Hand-collected listings, counts and median asking price per acre |
 | HasData Google News and Redfin listings | paid API (optional) | Time-filtered news, live active-listing snapshots |
 
 You can add any URL, RSS feed or PDF in `config.yaml` without writing code.
@@ -40,6 +42,22 @@ Settings are in the `gis:` block of `config.yaml` (layers to download, owner nam
 - The town's map also links Louisa County's GIS and a DEV copy of its own services. `service_include` keeps only the town's live service, so feature counts and parcels are Farmville's.
 - The town's Historic District and Main Street District layers are georeferenced wrongly (they plot in western China). The download re-projects them from Virginia South State Plane and keeps them only if they then land inside the town. This needs `pyproj`; without it those two layers are skipped.
 - Town GIS is compiled data, not a legal survey. Owner mailing street addresses are never stored in descriptions, only the city, state and ZIP.
+
+## Chat window (OpenWebUI)
+
+`python -m fmv serve` exposes the agent as an OpenAI-compatible chat model, so OpenWebUI can use it. Tool lookups appear as short quoted lines before each answer.
+
+```bash
+cp .env.example .env     # add ANTHROPIC_API_KEY and a long random FMV_SERVER_KEY
+docker compose run --rm fmv sh -c "python -m fmv seed && python -m fmv refresh"   # fill ./data once
+docker compose up -d     # chat at http://localhost:3000
+```
+
+The server only listens on localhost unless `FMV_SERVER_KEY` is set. In OpenWebUI, set the Task Model to something cheap or turn off automatic chat titles, since those background requests also go to the agent. The docker setup has not been run end to end; the server itself has been tested against a stand-in model.
+
+## Listings you collect by hand
+
+CoStar needs a paid license, and LoopNet, Crexi, CommercialCafe, LandSearch and Land.com block automated readers, so the agent does not scrape them. Put rows in `imports/listings/*.csv` (see `_template.csv` and the README there). The daily run indexes them, logs new listings as events and tracks the median asking price per acre per source.
 
 ## Setup
 

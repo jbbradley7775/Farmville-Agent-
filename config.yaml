@@ -42,6 +42,8 @@ sources:
     - {url: "https://www.farmvilleva.com/313/Zoning-Applications-Fees", tag: town_planning}
     - {url: "https://www.farmvilleva.com/129/Agendas-Minutes", tag: town_meetings}
     - {url: "https://www.farmvilleva.com/390/Bids-RFPs", tag: town_bids}
+    - {url: "https://www.farmvilleareachamber.org/news", tag: chamber}
+    - {url: "https://www.farmvilleareachamber.org/upcoming-events", tag: chamber}
     - {url: "https://www.redfin.com/city/7013/VA/Farmville/housing-market", tag: redfin, extract_metrics: true}
     - {url: "https://www.realtor.com/local/market/virginia/prince-edward-county/farmville", tag: realtor, extract_metrics: true}
 
@@ -71,6 +73,7 @@ sources:
     fred_mortgage: true        # 30-yr fixed mortgage rate (FRED)
     census_acs: true           # ACS 5-yr: median value, income, rent, tenure for ZCTA 23901
     census_acs_year: 2024
+    listing_csv: true          # rows from imports/listings/*.csv (hand-collected CommercialCafe, LandSearch, broker listings...)
     redfin_city_tracker: false # Redfin Data Center city TSV (very large download; turn on for monthly runs)
 
   # ---- HasData (paid API; activates automatically when HASDATA_API_KEY is set and the `hasdata` CLI is on PATH)

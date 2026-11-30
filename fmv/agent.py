@@ -130,6 +130,22 @@ class MarketAgent:
         return json.dumps({k: v for k, v in st.items() if k != "moves"} | {"top_moves": st["moves"][:10]}, default=str)
 
     # ---------------------------------------------------------------- chat
+    def ask_messages(self, messages: list, on_tool=None) -> str:
+        """Answer from an OpenAI-style message list (what OpenWebUI sends). The caller owns the conversation."""
+        def text(m):
+            c = m.get("content")
+            return c if isinstance(c, str) else "".join(p.get("text", "") for p in (c or []) if isinstance(p, dict))
+        turns = [{"role": m["role"], "content": text(m)} for m in messages if m.get("role") in ("user", "assistant") and text(m).strip()]
+        if not turns or turns[-1]["role"] != "user":
+            raise ValueError("the last message must come from the user")
+        question, history = turns[-1]["content"], turns[:-1][-12:]
+        while history and history[0]["role"] == "assistant":
+            history.pop(0)
+        if question.lstrip().startswith("### Task:"):      # OpenWebUI housekeeping (chat titles, tags): no tools needed
+            return self.llm.complete("You are a helpful assistant.", question, max_tokens=300)
+        return self.llm.run_tools(SYSTEM.format(today=datetime.now().strftime("%A, %B %d, %Y")), question,
+                                  TOOLS, self.execute, max_steps=10, history=history, on_tool=on_tool)
+
     def ask(self, question: str, on_tool=None) -> str:
         reply = self.llm.run_tools(SYSTEM.format(today=datetime.now().strftime("%A, %B %d, %Y")), question,
                                    TOOLS, self.execute, max_steps=10, history=self.history, on_tool=on_tool)

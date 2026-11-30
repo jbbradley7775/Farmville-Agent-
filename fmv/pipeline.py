@@ -31,6 +31,8 @@ def _jobs(cfg, http, llm):
         yield "zillow zhvi", lambda: S.fetch_zillow_zhvi(http, cfg)
     if ds.get("fred_mortgage"):
         yield "fred mortgage30", lambda: S.fetch_fred(http, cfg)
+    if ds.get("listing_csv"):
+        yield "listing imports (csv)", lambda: S.fetch_listing_csv(cfg)
     if ds.get("census_acs"):
         yield "census acs", lambda: S.fetch_census(http, cfg)
     if ds.get("redfin_city_tracker"):

@@ -187,6 +187,51 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
     return docs, metrics
 
 
+# --------------------------------------------------------------------------- listings you collect by hand
+LISTING_COLS = ("source", "listed_date", "address", "property_type", "acres", "sqft", "asking_price", "zoning", "url", "notes")
+
+
+def fetch_listing_csv(cfg: dict):
+    """Read imports/listings/*.csv (files starting with _ are ignored). CommercialCafe, LandSearch, Land.com and the
+    big commercial sites block automated readers, so listings are typed or pasted in by hand (or by Claude from
+    pages you share). Each row becomes a searchable listing and the counts and median price per acre are tracked."""
+    from pathlib import Path
+    folder = Path(cfg["_root"]) / cfg.get("sources", {}).get("listing_dir", "imports/listings")
+    docs, per_acre, counts = [], {}, {}
+    for f in sorted(folder.glob("*.csv")):
+        if f.name.startswith("_"):
+            continue
+        with open(f, newline="", encoding="utf-8-sig") as fh:
+            for row in csv.DictReader(fh):
+                addr = (row.get("address") or "").strip()
+                if not addr:
+                    continue
+                src = (row.get("source") or f.stem).strip()
+                bits = [f"Listing at {addr}, Farmville area, from {src}."]
+                for label, key in (("Type", "property_type"), ("Acres", "acres"), ("Square feet", "sqft"),
+                                   ("Asking price", "asking_price"), ("Zoning", "zoning"), ("Listed", "listed_date"), ("Notes", "notes")):
+                    if (row.get(key) or "").strip():
+                        bits.append(f"{label}: {row[key].strip()}.")
+                docs.append({"url": (row.get("url") or "").strip() or f"listing://{src}/{addr}",
+                             "title": f"Listing: {addr} ({src})", "text": " ".join(bits), "source": "listing_csv",
+                             "tag": "listing", "published": (row.get("listed_date") or "").strip()})
+                counts[src] = counts.get(src, 0) + 1
+                try:
+                    price, acres = float(re.sub(r"[^\d.]", "", row["asking_price"])), float(re.sub(r"[^\d.]", "", row["acres"]))
+                    if price and acres:
+                        per_acre.setdefault(src, []).append(price / acres)
+                except (KeyError, ValueError):
+                    pass
+    period = datetime.now().strftime("%Y-%m")
+    metrics = [{"source": f"listings:{s_}", "geo": "Farmville area", "name": "imported_listing_count", "period": period,
+                "value": n, "unit": "count"} for s_, n in counts.items()]
+    for s_, vals in per_acre.items():
+        vals.sort()
+        metrics.append({"source": f"listings:{s_}", "geo": "Farmville area", "name": "median_asking_price_per_acre",
+                        "period": period, "value": vals[len(vals) // 2], "unit": "usd"})
+    return docs, metrics
+
+
 # --------------------------------------------------------------------------- news
 def fetch_rss(http: Http, cfg: dict, item: dict):
     root = ET.fromstring(http.get(item["url"]).content)
