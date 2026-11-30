@@ -139,7 +139,7 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
     ids = set(re.findall(r'"(?:itemId|mapId|webmapId|id)"\s*:\s*"([0-9a-f]{32})"', json.dumps(app)))
     ids.discard(item["item_id"])
     layers, docs, metrics = [], [], []
-    for wid in ids:
+    for wid in sorted(ids):
         try:
             meta = http.get(f"{base}/{wid}", params={"f": "json"}).json()
             if meta.get("type") != "Web Map":
@@ -151,6 +151,16 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
                         layers.append((sub.get("title") or meta.get("title"), sub["url"]))
         except Exception:  # noqa: BLE001
             continue
+    # The town's app also links Louisa County's map and a DEV copy of its own services. Keep only the wanted
+    # services (config: service_include) and drop repeats, so counts and downloads are Farmville's.
+    inc = [x.lower() for x in item.get("service_include", [])]
+    seen_urls, kept = set(), []
+    for title, url in layers:
+        if (inc and not any(x in url.lower() for x in inc)) or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        kept.append((title, url))
+    layers = kept
     period = datetime.now().strftime("%Y-%m-%d")
     lines = []
     for title, url in layers:
@@ -169,6 +179,11 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
         docs.append({"url": f"https://experience.arcgis.com/experience/{item['item_id']}",
                      "title": "Town of Farmville interactive GIS - layer inventory", "text": "\n\n".join(lines),
                      "source": "arcgis", "tag": item.get("tag", "town_gis"), "published": period})
+    if item.get("download_features") and layers:
+        from . import gis
+        gdocs, gmetrics = gis.sync_layers(http, cfg, layers, item)
+        docs += gdocs
+        metrics += gmetrics
     return docs, metrics
 
 

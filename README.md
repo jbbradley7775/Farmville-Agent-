@@ -15,6 +15,7 @@ A RAG agent that keeps track of the Farmville, Virginia real-estate market (Town
 | Town of Farmville GIS & Maps, Comprehensive Plan, PUD, Zoning, Agendas, Bids pages | direct fetch | Indexed text and links; **page-change alerts** (new agendas, rezonings, RFPs) |
 | Town zoning and land-use PDFs | direct fetch + pypdf | Searchable map text |
 | Town ArcGIS Experience map | ArcGIS REST | Layer inventory plus **feature counts over time** (parcels, structures, address points; new counts suggest new construction) |
+| Town GIS layers (parcels, buildings, addresses, districts, water and sewer mains) | ArcGIS REST, saved as GeoJSON in `data/gis/` | A **searchable description of every parcel** in the vector DB, zone and district summaries, and exact spatial queries through the `gis_query` tool (see below) |
 | Redfin housing-market page | fetch, with HasData fallback | Page text plus LLM-extracted metrics (median sale price, DOM, sale-to-list...) |
 | Realtor.com local market page | fetch, with HasData fallback (blocks plain bots) | Page text plus LLM-extracted metrics |
 | Realtor.com research CSVs (ZIP 23901 and county) | free S3 download | Monthly median list price, inventory, DOM, price cuts, pending |
@@ -26,6 +27,19 @@ A RAG agent that keeps track of the Farmville, Virginia real-estate market (Town
 | HasData Google News and Redfin listings | paid API (optional) | Time-filtered news, live active-listing snapshots |
 
 You can add any URL, RSS feed or PDF in `config.yaml` without writing code.
+
+## GIS: shapes and embeddings
+
+The town's ArcGIS layers are used two ways, linked by parcel number:
+
+- **Embedded (meaning):** every parcel gets a one-paragraph description (size, zoning, land use, vacant or built, districts it sits in, distance from downtown, nearest water and sewer main, owner) that goes into the vector DB with tag `gis_parcel`; zone, district and address summaries use tag `gis_summary`. Vague questions ("large commercial lots near downtown") find parcels by meaning through `search_knowledge`.
+- **Measured (geometry):** the layers are saved as GeoJSON in `data/gis/` and queried with shapely by the `gis_query` tool: acreage, zoning, district membership, vacant or built, owner, distance from a place, and distance to water and sewer mains. Anything that needs a measurement goes here, not to embeddings.
+
+Settings are in the `gis:` block of `config.yaml` (layers to download, owner names on or off, extra places to measure from). Notes:
+
+- The town's map also links Louisa County's GIS and a DEV copy of its own services. `service_include` keeps only the town's live service, so feature counts and parcels are Farmville's.
+- The town's Historic District and Main Street District layers are georeferenced wrongly (they plot in western China). The download re-projects them from Virginia South State Plane and keeps them only if they then land inside the town. This needs `pyproj`; without it those two layers are skipped.
+- Town GIS is compiled data, not a legal survey. Owner mailing street addresses are never stored in descriptions, only the city, state and ZIP.
 
 ## Setup
 

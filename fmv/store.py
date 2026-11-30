@@ -157,6 +157,27 @@ class KnowledgeBase:
         self.db.set_page(url, h, doc.get("title", ""), doc.get("tag", ""))
         return "new" if prev is None else "changed"
 
+    def add_documents(self, docs: list[dict], batch: int = 128) -> dict:
+        """Bulk add_document for many small single-chunk documents (e.g. one per GIS parcel): one embedding call
+        and one DB commit per batch, and unchanged documents are skipped. Returns {url: 'new'|'changed'|'unchanged'}."""
+        status, todo = {}, []
+        for doc in docs:
+            text = (doc.get("text") or "").strip()[:1200]       # descriptions are written to fit one chunk
+            if not text:
+                continue
+            h, prev = sha(text), self.db.page_hash(doc["url"])
+            status[doc["url"]] = "unchanged" if prev == h else ("new" if prev is None else "changed")
+            if prev != h:
+                todo.append((doc, text, h))
+        for i in range(0, len(todo), batch):
+            part = todo[i:i + batch]
+            texts = [f"[{d.get('title', '')}] ({d['url']})\n{t}" for d, t, _h in part]
+            metas = [dict({k: str(d.get(k, "")) for k in ("url", "title", "source", "tag", "published")},
+                          fetched_at=now_iso(), chunk=0) for d, _t, _h in part]
+            self.vs.upsert([f"{sha(d['url'])[:16]}-0" for d, _t, _h in part], texts, metas, self.embedder.embed(texts))
+            self.db.set_pages([(d["url"], h, d.get("title", ""), d.get("tag", "")) for d, _t, h in part])
+        return status
+
     def search(self, query: str, k: int = 6, tag: str | None = None):
         emb = self.embedder.embed([query])[0]
         return self.vs.query(emb, k=k, where={"tag": tag} if tag else None)
@@ -183,6 +204,10 @@ class MetricsDB:
 
     def set_page(self, url, h, title, tag):
         self.conn.execute("INSERT OR REPLACE INTO pages VALUES(?,?,?,?,?)", (url, h, title, tag, now_iso()))
+        self.conn.commit()
+
+    def set_pages(self, rows):
+        self.conn.executemany("INSERT OR REPLACE INTO pages VALUES(?,?,?,?,?)", [(u, h, t, g, now_iso()) for u, h, t, g in rows])
         self.conn.commit()
 
     # metrics

@@ -12,3 +12,7 @@ sentence-transformers>=3.0
 
 # PDF text extraction for town zoning / land-use maps (optional)
 pypdf>=4.0
+
+# GIS layers: spatial queries on parcels, districts and utility lines (optional; GIS download is skipped without it)
+shapely>=2.0
+pyproj>=3.6        # only used to repair the Town's mis-georeferenced district layers
