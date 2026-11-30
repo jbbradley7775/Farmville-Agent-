@@ -288,25 +288,35 @@ class GisData:
         return ("very small lot" if a < 0.15 else "small lot" if a < 0.5 else "mid-size lot" if a < 2
                 else "large parcel" if a < 10 else "very large tract")
 
+    @staticmethod
+    def _distance_band(mi):
+        return ("in the downtown core" if mi < 0.5 else "near downtown" if mi < 1.5 else "away from downtown" if mi < 3 else "on the outskirts")
+
     def describe(self, r, include_owner=True) -> str:
-        bits = [f"Parcel {r['parcel_num'] or r['id']}" + (f" at {r['address']}, Farmville, VA" if r["address"] else " in Farmville, VA") + "."]
-        bits.append(f"{r['acres']:.2f} acres ({self._size_word(r['acres'])}; #{r['acre_rank']:,} of "
-                    f"{self.n:,} town parcels by size), zoned {r['zoning'] or 'unknown'}, land use {r['use'] or 'unknown'}"
-                    + (f", ward {r['ward']}." if r["ward"] else "."))
-        if r["buildings"] is not None:
-            bits.append("No mapped building footprint, so likely vacant or undeveloped." if r["buildings"] == 0
-                        else f"{r['buildings']} mapped building footprint{'s' if r['buildings'] > 1 else ''}.")
+        """One paragraph per parcel. Written for an embedding model: the qualities people search by (size, use, zone,
+        vacant or built, near downtown, utilities) come first in plain words; the parcel number comes last."""
+        built = r["buildings"]
+        state = "undeveloped, no mapped building" if built == 0 else ("developed" if built else "")
+        use = (r["use"] or "unclassified").lower()
+        head = f"{self._size_word(r['acres']).capitalize()}, {state + ', ' if state else ''}{use} land, zoned {r['zoning'] or 'unknown'}"
+        if r["dist_downtown_mi"] is not None:
+            head += f", {self._distance_band(r['dist_downtown_mi'])} ({r['dist_downtown_mi']:.1f} miles)"
+        bits = [head + f". {r['acres']:.2f} acres, #{r['acre_rank']:,} of {self.n:,} town parcels by size."]
+        bits.append(f"Located at {r['address']}, Farmville, VA" + (f", ward {r['ward']}." if r["ward"] else ".") if r["address"]
+                    else f"Farmville, VA, no street address" + (f", ward {r['ward']}." if r["ward"] else "."))
+        if built:
+            bits.append(f"{built} mapped building{'s' if built > 1 else ''}.")
         if r["districts"]:
             bits.append("Inside the " + " and the ".join(r["districts"]) + ".")
-        if r["dist_downtown_mi"] is not None:
-            bits.append(f"About {r['dist_downtown_mi']:.1f} miles from downtown.")
         util = [f"{label} {self._ft_phrase(r[key])}" for label, key in (("Town water main", "water_ft"), ("sewer main", "sewer_ft"))
                 if r[key] is not None]
         if util:
-            bits.append("Nearest mapped " + ", ".join(util) + ".")
+            near = all(r[k] is not None and r[k] <= 100 for k in ("water_ft", "sewer_ft"))
+            bits.append(("Water and sewer service at the lot. " if near else "") + "Nearest mapped " + ", ".join(util) + ".")
         if include_owner and r["owner"]:
             away = bool(r["owner_mail"]) and "farmville" not in r["owner_mail"].lower()
             bits.append(f"Owner of record: {r['owner']}" + (f", out-of-town owner (mailing address {r['owner_mail']})." if away else "."))
+        bits.append(f"Parcel number {r['parcel_num'] or r['id']}.")
         return " ".join(bits)
 
     def documents(self, gcfg: dict, tag: str, today: str) -> list[dict]:

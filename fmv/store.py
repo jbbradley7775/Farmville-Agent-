@@ -171,10 +171,13 @@ class KnowledgeBase:
                 todo.append((doc, text, h))
         for i in range(0, len(todo), batch):
             part = todo[i:i + batch]
-            texts = [f"[{d.get('title', '')}] ({d['url']})\n{t}" for d, t, _h in part]
+            # Embed the description alone: a title/URL header full of parcel numbers pulls vectors toward the IDs.
+            # The stored text keeps the header so search hits show what they are.
+            shown = [f"[{d.get('title', '')}] ({d['url']})\n{t}" for d, t, _h in part]
             metas = [dict({k: str(d.get(k, "")) for k in ("url", "title", "source", "tag", "published")},
                           fetched_at=now_iso(), chunk=0) for d, _t, _h in part]
-            self.vs.upsert([f"{sha(d['url'])[:16]}-0" for d, _t, _h in part], texts, metas, self.embedder.embed(texts))
+            self.vs.upsert([f"{sha(d['url'])[:16]}-0" for d, _t, _h in part], shown, metas,
+                           self.embedder.embed([t for _d, t, _h in part]))
             self.db.set_pages([(d["url"], h, d.get("title", ""), d.get("tag", "")) for d, _t, h in part])
         return status
 
