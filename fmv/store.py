@@ -264,7 +264,7 @@ class MetricsDB:
         cols = ["ts", "kind", "source", "title", "detail", "url"]
         rows = self.conn.execute(
             "SELECT ts, kind, source, title, detail, url FROM events WHERE ts >= datetime('now', ?) ORDER BY ts DESC LIMIT ?",
-            (f"-{int(days)} days", limit)).fetchall()
+            (f"-{float(days)} days", limit)).fetchall()
         return [dict(zip(cols, r)) for r in rows]
 
     def log_run(self, summary: str):

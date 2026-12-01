@@ -43,6 +43,12 @@ Settings are in the `gis:` block of `config.yaml` (layers to download, owner nam
 - The town's Historic District and Main Street District layers are georeferenced wrongly (they plot in western China). The download re-projects them from Virginia South State Plane and keeps them only if they then land inside the town. This needs `pyproj`; without it those two layers are skipped.
 - Town GIS is compiled data, not a legal survey. Owner mailing street addresses are never stored in descriptions, only the city, state and ZIP.
 
+## Prompts and project rules
+
+- `prompts/system_prompt.md` is the agent's system prompt. Edit it on GitHub to change how the agent answers; no code change needed.
+- `CLAUDE.md` holds the rules for the AI that builds the project, and `CHANGELOG.md` records changes and decisions.
+- `docs/stack-diagram.svg` is the architecture diagram.
+
 ## Chat window (OpenWebUI)
 
 `python -m fmv serve` exposes the agent as an OpenAI-compatible chat model, so OpenWebUI can use it. Tool lookups appear as short quoted lines before each answer.

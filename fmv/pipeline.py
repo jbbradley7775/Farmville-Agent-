@@ -134,10 +134,27 @@ BRIEF_SYSTEM = ("You are a commercial and residential real-estate market analyst
                 "averaging them. Never invent numbers.")
 
 
-def build_briefing(cfg: dict, days: int = 7) -> Path:
+def _days_since_last_briefing(out_dir: Path) -> int:
+    """A briefing every weekday should cover what changed since the previous one (Monday covers the weekend)."""
+    today = datetime.now().date()
+    past = []
+    for f in out_dir.glob("briefing-*.md"):
+        try:
+            d = datetime.strptime(f.stem[len("briefing-"):], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if d < today:
+            past.append(d)
+    return max(1, min(7, (today - max(past)).days)) if past else 7
+
+
+def build_briefing(cfg: dict, days: int | None = None) -> Path:
     db = MetricsDB(cfg)
     kb = KnowledgeBase(cfg, db)
-    events = db.recent_events(days)
+    out_dir = Path(cfg["storage"]["dir"]) / "briefings"
+    out_dir.mkdir(exist_ok=True)
+    days = days or _days_since_last_briefing(out_dir)
+    events = db.recent_events(days + 0.1)       # a little slack so a slightly earlier previous run is not missed
     key = ["median_sale_price", "median_listing_price", "median_days_on_market", "active_listing_count",
            "home_value_index", "sale_to_list", "homes_sold", "mortgage30us", "price_reduced_count"]
     snapshot = []
@@ -145,11 +162,9 @@ def build_briefing(cfg: dict, days: int = 7) -> Path:
         rows = db.history(k, limit=6)
         snapshot += rows
     context = kb.search("Farmville Virginia housing market trend development rezoning data center news", k=10)
-    out_dir = Path(cfg["storage"]["dir"]) / "briefings"
-    out_dir.mkdir(exist_ok=True)
     path = out_dir / f"briefing-{datetime.now():%Y-%m-%d}.md"
     llm = LLM(cfg)
-    prompt = (f"Write this week's Farmville market briefing (today is {datetime.now():%B %d, %Y}). Sections: "
+    prompt = (f"Write the Farmville market briefing for {datetime.now():%B %d, %Y}, covering the last {days} day(s). Sections: "
               "1) Headline takeaways (3-5 bullets) 2) Residential market metrics with direction of change "
               "3) Commercial / development pipeline & local news 4) Rates & macro 5) What changed since last run "
               "6) Watch list. Keep it under 700 words.\n\n"

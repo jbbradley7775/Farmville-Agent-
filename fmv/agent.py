@@ -7,7 +7,7 @@ from .llm import LLM
 from .pipeline import refresh
 from .store import KnowledgeBase, MetricsDB
 
-SYSTEM = """You are the Farmville Market Agent - a real-estate market analyst dedicated to Farmville, Virginia
+_FALLBACK_SYSTEM = """You are the Farmville Market Agent - a real-estate market analyst dedicated to Farmville, Virginia
 (Town of Farmville, ZIP 23901, Prince Edward County), covering residential and commercial real estate,
 land/development, zoning and GIS, local economic development (e.g. HIT Park / AVAIO data center, The Manor
 Development), and rates/macro drivers. Today is {today}.
@@ -25,6 +25,16 @@ How to work:
   difference rather than blending numbers. Small-town samples are tiny: ~15-25 sales/month, so flag noise.
 - Never invent numbers. If you don't have it, say what source would have it.
 """
+
+
+
+def system_prompt(root: str | None = None) -> str:
+    """The system prompt lives in prompts/system_prompt.md so it can be edited on GitHub without touching code."""
+    from pathlib import Path
+    f = Path(root or Path(__file__).resolve().parent.parent) / "prompts" / "system_prompt.md"
+    text = f.read_text(encoding="utf-8") if f.exists() else _FALLBACK_SYSTEM
+    return text.replace("{today}", datetime.now().strftime("%A, %B %d, %Y"))
+
 
 TOOLS = [
     {"name": "search_knowledge", "description": "Semantic search over indexed Farmville pages, news, GIS info, listings and past briefings.",
@@ -143,11 +153,11 @@ class MarketAgent:
             history.pop(0)
         if question.lstrip().startswith("### Task:"):      # OpenWebUI housekeeping (chat titles, tags): no tools needed
             return self.llm.complete("You are a helpful assistant.", question, max_tokens=300)
-        return self.llm.run_tools(SYSTEM.format(today=datetime.now().strftime("%A, %B %d, %Y")), question,
+        return self.llm.run_tools(system_prompt(self.cfg.get("_root")), question,
                                   TOOLS, self.execute, max_steps=10, history=history, on_tool=on_tool)
 
     def ask(self, question: str, on_tool=None) -> str:
-        reply = self.llm.run_tools(SYSTEM.format(today=datetime.now().strftime("%A, %B %d, %Y")), question,
+        reply = self.llm.run_tools(system_prompt(self.cfg.get("_root")), question,
                                    TOOLS, self.execute, max_steps=10, history=self.history, on_tool=on_tool)
         self.history += [{"role": "user", "content": question}, {"role": "assistant", "content": reply}]
         self.history = self.history[-12:]
