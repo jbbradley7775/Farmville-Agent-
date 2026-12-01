@@ -1,5 +1,7 @@
 # Farmville, VA Market Agent
 
+> This repo also contains a **sports picks agent** (NFL, NBA, college football and basketball). See [PICKS.md](PICKS.md).
+
 A RAG agent that keeps track of the Farmville, Virginia real-estate market (Town of Farmville, ZIP 23901, Prince Edward County). It pulls public APIs and web pages, indexes them in a vector database, stores numbers as time series, flags what changed, and answers questions through an LLM with tools.
 
 ```
