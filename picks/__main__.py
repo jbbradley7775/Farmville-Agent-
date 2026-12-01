@@ -41,6 +41,13 @@ def _fmt_odds(o):
     return f"{o:+.0f}" if o is not None else "n/a"
 
 
+def fav(g, home_margin):
+    """Projected margin written like a line: 'DET -7.1'."""
+    if abs(home_margin) < 0.05:
+        return "PK"
+    return f"{g['home_abbr']} {-home_margin:+.1f}" if home_margin > 0 else f"{g['away_abbr']} {home_margin:+.1f}"
+
+
 def print_edges(res):
     if not res:
         print("  (no +EV bets above threshold)")
@@ -101,7 +108,7 @@ def main(argv=None):
             pr = ev["projection"]
             best = ev["bets"][0] if ev["bets"] else None
             print(f"  {ev['game']:<55} line {str(ev['line']):<10} o/u {str(ev['total_line']):<6} "
-                  f"model {pr['home_margin']:+5.1f} / {pr['total']:5.1f}"
+                  f"model {fav(g, pr['home_margin']):<10} {pr['total']:5.1f}"
                   + (f"   best: {best['pick']} EV {best['ev_pct']:+.1f}%" if best else ""))
     elif args.cmd == "ratings":
         sync(cfg, db, args.league)
