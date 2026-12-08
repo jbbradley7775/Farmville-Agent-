@@ -31,6 +31,8 @@ def _jobs(cfg, http, llm):
         yield "zillow zhvi", lambda: S.fetch_zillow_zhvi(http, cfg)
     if ds.get("fred_mortgage"):
         yield "fred mortgage30", lambda: S.fetch_fred(http, cfg)
+    if ds.get("listing_csv"):
+        yield "listing imports (csv)", lambda: S.fetch_listing_csv(cfg)
     if ds.get("census_acs"):
         yield "census acs", lambda: S.fetch_census(http, cfg)
     if ds.get("redfin_city_tracker"):
@@ -61,6 +63,23 @@ def detect_metric_moves(db: MetricsDB, threshold: float, only_sources: set | Non
     return sorted(moves, key=lambda m: -abs(m["pct"]))
 
 
+def _index_bulk(kb: KnowledgeBase, db: MetricsDB, docs: list[dict], stats: dict):
+    status = kb.add_documents(docs)
+    titles = {d["url"]: d["title"] for d in docs}
+    new = [u for u, s in status.items() if s == "new"]
+    changed = [u for u, s in status.items() if s == "changed"]
+    stats["docs_new"] += len(new)
+    stats["docs_changed"] += len(changed)
+    tag = docs[0]["tag"]
+    if changed:        # changed parcel/owner/zoning text is a real signal; list a few, never one event per record
+        db.add_event("gis_changed", tag, f"{len(changed)} GIS record(s) changed",
+                     "; ".join(titles[u] for u in changed[:10]) + (" ..." if len(changed) > 10 else ""))
+    if new and not changed and len(new) < len(status):
+        db.add_event("gis_new", tag, f"{len(new)} new GIS record(s)", "; ".join(titles[u] for u in new[:10]))
+    elif new and len(new) == len(status):
+        db.add_event("gis_indexed", tag, f"{len(new)} GIS records indexed for the first time")
+
+
 def refresh(cfg: dict, only: str | None = None, verbose: bool = True) -> dict:
     db = MetricsDB(cfg)
     kb = KnowledgeBase(cfg, db)
@@ -74,7 +93,10 @@ def refresh(cfg: dict, only: str | None = None, verbose: bool = True) -> dict:
             continue
         try:
             docs, metrics = job()
-            for d in docs:
+            bulk = [d for d in docs if d.get("bulk")]
+            if bulk:                      # e.g. thousands of GIS parcels: index in batches, log one summary event
+                _index_bulk(kb, db, bulk, stats)
+            for d in (d for d in docs if not d.get("bulk")):
                 status = kb.add_document(d)
                 if status == "new":
                     stats["docs_new"] += 1
@@ -112,10 +134,27 @@ BRIEF_SYSTEM = ("You are a commercial and residential real-estate market analyst
                 "averaging them. Never invent numbers.")
 
 
-def build_briefing(cfg: dict, days: int = 7) -> Path:
+def _days_since_last_briefing(out_dir: Path) -> int:
+    """A briefing every weekday should cover what changed since the previous one (Monday covers the weekend)."""
+    today = datetime.now().date()
+    past = []
+    for f in out_dir.glob("briefing-*.md"):
+        try:
+            d = datetime.strptime(f.stem[len("briefing-"):], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if d < today:
+            past.append(d)
+    return max(1, min(7, (today - max(past)).days)) if past else 7
+
+
+def build_briefing(cfg: dict, days: int | None = None) -> Path:
     db = MetricsDB(cfg)
     kb = KnowledgeBase(cfg, db)
-    events = db.recent_events(days)
+    out_dir = Path(cfg["storage"]["dir"]) / "briefings"
+    out_dir.mkdir(exist_ok=True)
+    days = days or _days_since_last_briefing(out_dir)
+    events = db.recent_events(days + 0.1)       # a little slack so a slightly earlier previous run is not missed
     key = ["median_sale_price", "median_listing_price", "median_days_on_market", "active_listing_count",
            "home_value_index", "sale_to_list", "homes_sold", "mortgage30us", "price_reduced_count"]
     snapshot = []
@@ -123,11 +162,9 @@ def build_briefing(cfg: dict, days: int = 7) -> Path:
         rows = db.history(k, limit=6)
         snapshot += rows
     context = kb.search("Farmville Virginia housing market trend development rezoning data center news", k=10)
-    out_dir = Path(cfg["storage"]["dir"]) / "briefings"
-    out_dir.mkdir(exist_ok=True)
     path = out_dir / f"briefing-{datetime.now():%Y-%m-%d}.md"
     llm = LLM(cfg)
-    prompt = (f"Write this week's Farmville market briefing (today is {datetime.now():%B %d, %Y}). Sections: "
+    prompt = (f"Write the Farmville market briefing for {datetime.now():%B %d, %Y}, covering the last {days} day(s). Sections: "
               "1) Headline takeaways (3-5 bullets) 2) Residential market metrics with direction of change "
               "3) Commercial / development pipeline & local news 4) Rates & macro 5) What changed since last run "
               "6) Watch list. Keep it under 700 words.\n\n"

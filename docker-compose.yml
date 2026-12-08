@@ -1,0 +1,19 @@
+# Chat UI for the Farmville agent:  docker compose up -d   then open http://localhost:3000
+# Needs a .env file (see .env.example) with ANTHROPIC_API_KEY and FMV_SERVER_KEY (any long random string).
+# First start: run `docker compose run --rm fmv sh -c "python -m fmv seed && python -m fmv refresh"` once to fill ./data.
+services:
+  fmv:
+    build: .
+    env_file: .env
+    volumes: ["./data:/app/data"]
+    ports: ["127.0.0.1:8000:8000"]
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    ports: ["3000:8080"]
+    environment:
+      OPENAI_API_BASE_URL: http://fmv:8000/v1
+      OPENAI_API_KEY: ${FMV_SERVER_KEY}
+    volumes: ["openwebui:/app/backend/data"]
+    depends_on: [fmv]
+volumes:
+  openwebui: {}

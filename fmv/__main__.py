@@ -6,6 +6,7 @@
   daily                refresh + brief + webhook alert (use this in cron / GitHub Actions)
   ask "question"       one-shot question to the agent
   chat                 interactive session
+  serve [--port N]     OpenAI-compatible chat endpoint for OpenWebUI (see docker-compose.yml)
   status               what's in the knowledge base and metrics DB
   search "query"       raw vector search (no LLM needed)
 """
@@ -27,6 +28,7 @@ def main(argv=None):
     sub.add_parser("daily")
     a = sub.add_parser("ask"); a.add_argument("question", nargs="+")
     sub.add_parser("chat")
+    sv = sub.add_parser("serve"); sv.add_argument("--host", default="127.0.0.1"); sv.add_argument("--port", type=int, default=8000)
     sub.add_parser("status")
     s = sub.add_parser("search"); s.add_argument("query", nargs="+"); s.add_argument("-k", type=int, default=5)
     args = p.parse_args(argv)
@@ -65,6 +67,9 @@ def main(argv=None):
                     break
                 if q:
                     print("\nagent> " + agent.ask(q, on_tool=show))
+    elif args.cmd == "serve":
+        from .server import serve
+        serve(cfg, args.host, args.port)
     elif args.cmd == "status":
         from .store import KnowledgeBase, MetricsDB
         db = MetricsDB(cfg); kb = KnowledgeBase(cfg, db)

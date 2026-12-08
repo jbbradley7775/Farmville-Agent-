@@ -139,7 +139,7 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
     ids = set(re.findall(r'"(?:itemId|mapId|webmapId|id)"\s*:\s*"([0-9a-f]{32})"', json.dumps(app)))
     ids.discard(item["item_id"])
     layers, docs, metrics = [], [], []
-    for wid in ids:
+    for wid in sorted(ids):
         try:
             meta = http.get(f"{base}/{wid}", params={"f": "json"}).json()
             if meta.get("type") != "Web Map":
@@ -151,6 +151,16 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
                         layers.append((sub.get("title") or meta.get("title"), sub["url"]))
         except Exception:  # noqa: BLE001
             continue
+    # The town's app also links Louisa County's map and a DEV copy of its own services. Keep only the wanted
+    # services (config: service_include) and drop repeats, so counts and downloads are Farmville's.
+    inc = [x.lower() for x in item.get("service_include", [])]
+    seen_urls, kept = set(), []
+    for title, url in layers:
+        if (inc and not any(x in url.lower() for x in inc)) or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        kept.append((title, url))
+    layers = kept
     period = datetime.now().strftime("%Y-%m-%d")
     lines = []
     for title, url in layers:
@@ -169,6 +179,56 @@ def fetch_arcgis_experience(http: Http, cfg: dict, item: dict):
         docs.append({"url": f"https://experience.arcgis.com/experience/{item['item_id']}",
                      "title": "Town of Farmville interactive GIS - layer inventory", "text": "\n\n".join(lines),
                      "source": "arcgis", "tag": item.get("tag", "town_gis"), "published": period})
+    if item.get("download_features") and layers:
+        from . import gis
+        gdocs, gmetrics = gis.sync_layers(http, cfg, layers, item)
+        docs += gdocs
+        metrics += gmetrics
+    return docs, metrics
+
+
+# --------------------------------------------------------------------------- listings you collect by hand
+LISTING_COLS = ("source", "listed_date", "address", "property_type", "acres", "sqft", "asking_price", "zoning", "url", "notes")
+
+
+def fetch_listing_csv(cfg: dict):
+    """Read imports/listings/*.csv (files starting with _ are ignored). CommercialCafe, LandSearch, Land.com and the
+    big commercial sites block automated readers, so listings are typed or pasted in by hand (or by Claude from
+    pages you share). Each row becomes a searchable listing and the counts and median price per acre are tracked."""
+    from pathlib import Path
+    folder = Path(cfg["_root"]) / cfg.get("sources", {}).get("listing_dir", "imports/listings")
+    docs, per_acre, counts = [], {}, {}
+    for f in sorted(folder.glob("*.csv")):
+        if f.name.startswith("_"):
+            continue
+        with open(f, newline="", encoding="utf-8-sig") as fh:
+            for row in csv.DictReader(fh):
+                addr = (row.get("address") or "").strip()
+                if not addr:
+                    continue
+                src = (row.get("source") or f.stem).strip()
+                bits = [f"Listing at {addr}, Farmville area, from {src}."]
+                for label, key in (("Type", "property_type"), ("Acres", "acres"), ("Square feet", "sqft"),
+                                   ("Asking price", "asking_price"), ("Zoning", "zoning"), ("Listed", "listed_date"), ("Notes", "notes")):
+                    if (row.get(key) or "").strip():
+                        bits.append(f"{label}: {row[key].strip()}.")
+                docs.append({"url": (row.get("url") or "").strip() or f"listing://{src}/{addr}",
+                             "title": f"Listing: {addr} ({src})", "text": " ".join(bits), "source": "listing_csv",
+                             "tag": "listing", "published": (row.get("listed_date") or "").strip()})
+                counts[src] = counts.get(src, 0) + 1
+                try:
+                    price, acres = float(re.sub(r"[^\d.]", "", row["asking_price"])), float(re.sub(r"[^\d.]", "", row["acres"]))
+                    if price and acres:
+                        per_acre.setdefault(src, []).append(price / acres)
+                except (KeyError, ValueError):
+                    pass
+    period = datetime.now().strftime("%Y-%m")
+    metrics = [{"source": f"listings:{s_}", "geo": "Farmville area", "name": "imported_listing_count", "period": period,
+                "value": n, "unit": "count"} for s_, n in counts.items()]
+    for s_, vals in per_acre.items():
+        vals.sort()
+        metrics.append({"source": f"listings:{s_}", "geo": "Farmville area", "name": "median_asking_price_per_acre",
+                        "period": period, "value": vals[len(vals) // 2], "unit": "usd"})
     return docs, metrics
 
 

@@ -18,6 +18,13 @@ llm:
   model: claude-sonnet-5-5     # openai: gpt-4.1-mini · ollama: llama3.1
   base_url: ""                 # optional override, e.g. http://localhost:11434/v1 for ollama
 
+gis:
+  download_layers: ["Parcels", "Building Footprints", "AddressPoints", "Corporate Limit", "Enterprise Tourism Zone",
+                    "Historic District", "Main Street District", "Water Lines", "Sewer Lines"]
+  embed_parcels: true          # one searchable description per parcel (about 3,100) plus zone/district summaries
+  include_owner_names: true    # owner name and mailing city/state (public record) go into the descriptions; street address of owner never does
+  landmarks: []                # add places to measure from, e.g. {name: "Longwood University", lat: 37.2979, lon: -78.3957}
+
 alerts:
   pct_change_threshold: 5.0    # flag any metric that moves more than this % period-over-period
   webhook_url: ""              # optional Slack/Teams/Discord webhook for change alerts
@@ -35,6 +42,8 @@ sources:
     - {url: "https://www.farmvilleva.com/313/Zoning-Applications-Fees", tag: town_planning}
     - {url: "https://www.farmvilleva.com/129/Agendas-Minutes", tag: town_meetings}
     - {url: "https://www.farmvilleva.com/390/Bids-RFPs", tag: town_bids}
+    - {url: "https://www.farmvilleareachamber.org/news", tag: chamber}
+    - {url: "https://www.farmvilleareachamber.org/upcoming-events", tag: chamber}
     - {url: "https://www.redfin.com/city/7013/VA/Farmville/housing-market", tag: redfin, extract_metrics: true}
     - {url: "https://www.realtor.com/local/market/virginia/prince-edward-county/farmville", tag: realtor, extract_metrics: true}
 
@@ -44,8 +53,10 @@ sources:
     - {url: "https://www.farmvilleva.com/DocumentCenter/View/513", title: "Existing Land Use Map", tag: town_gis}
 
   # ---- Town ArcGIS Experience app: discovers its layers and tracks feature counts (parcels, structures, addresses...)
+  #      service_include keeps only the town's own service (the app also links Louisa County's map and a DEV copy).
+  #      download_features saves the layers as GeoJSON and indexes a description of every parcel (see the gis: block).
   arcgis_experiences:
-    - {item_id: "f0ddae8440004153a4df01231b281db9", tag: town_gis}
+    - {item_id: "f0ddae8440004153a4df01231b281db9", tag: town_gis, service_include: ["Farmville_WL_P"], download_features: true}
 
   # ---- News feeds (free, no key)
   rss:
@@ -62,6 +73,7 @@ sources:
     fred_mortgage: true        # 30-yr fixed mortgage rate (FRED)
     census_acs: true           # ACS 5-yr: median value, income, rent, tenure for ZCTA 23901
     census_acs_year: 2024
+    listing_csv: true          # rows from imports/listings/*.csv (hand-collected CommercialCafe, LandSearch, broker listings...)
     redfin_city_tracker: false # Redfin Data Center city TSV (very large download; turn on for monthly runs)
 
   # ---- HasData (paid API; activates automatically when HASDATA_API_KEY is set and the `hasdata` CLI is on PATH)
