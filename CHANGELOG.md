@@ -34,6 +34,8 @@ Newest first. Each entry says what changed and why. Design decisions are listed 
   "how I got this" in answers, and change-log entries only for decisions that change the system. Revert if you want the full log.
 
 ## Open decisions (waiting for the owner)
+_Deferred by the owner on 2026-12-08: these will be decided at a later date. Nothing is built for them until they are answered._
+
 1. **`knowledge/` folder.** Options: (a) generate the summary files from the database every run, so they never go stale (recommended);
    (b) write and maintain them by hand. Rules 1 and 2 in CLAUDE.md wait on this.
 2. **`tools/` folder.** Options: (a) leave the tools in `fmv/` and add `tools/` as an index with a README (recommended);
