@@ -1,13 +1,26 @@
 # Change log
 
-Newest first. Each entry says what changed and why. Design decisions are listed with the options that were offered.
+Everything the owner has asked for on the Farmville agent, newest first, from the first build to today. Each entry says what was
+asked, what changed, and where it lives (a commit, a pull request, a branch, or somewhere outside the repo).
+
+Sources for this log: the repo's git history; the Claude sessions that worked on this project (the build session of Nov 3, the
+Nov 9 to 19 coursework session, and this session); and the "Farmville Agent Change Log" document in the Claude feed (Nov 19),
+which is folded in below. Times are US Eastern unless marked UTC.
+
+**Where to find things**
+- `main`: the live version. Pull request #1 (Dec 8) brought in everything from Nov 30 and Dec 1.
+- `stack-diagram-v3`: the Dec 9 diagram and change-log updates. Pushed, not merged.
+- `claude/busy-gauss-q5wh87`: the Nov 9 to 19 coursework session (W11 lab notebook and a PDF of the Nov 19 change log). Not merged.
+  No agent code changed there.
+- `claude/zen-shannon-7u0buh`: an unrelated sports picks agent that was moved to its own repository. Not part of this system.
+
+---
 
 ## 2026-12-09
-- **Decision (owner): new stack diagram.** The owner's updated diagram (version 3) is now the project's stack diagram:
-  `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png`, and the
+- **Asked: use the new diagram as the stack diagram.** The owner's version 3 is now the project's stack diagram:
+  `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png` and the
   earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg`. `CLAUDE.md` and the README point to the new file.
-- The new diagram checked against the build. The two red boxes (LLM and LLM Calls Tools) mark a design difference, per the owner,
-  not unfinished work.
+  - The two red boxes (LLM and LLM Calls Tools) mark a design difference, per the owner, not unfinished work.
   - **Matches the build:** chat through OpenWebUI, the user query, the system prompt with tool instructions, the LLM calling tools,
     a scheduled checker calling Redfin, Zillow and Realtor.com, local news (Farmville Herald, Chamber of Commerce), results appended
     to one database that the LLM reads through an "Accesses the DB" step. CoStar, LoopNet and Crexi stay out.
@@ -17,54 +30,159 @@ Newest first. Each entry says what changed and why. Design decisions are listed 
   - **Differs in shape:** the diagram shows one "GIS Vector Database" as the single store. The build keeps three: a vector store
     (parcel descriptions, pages, news), a numbers database (SQLite) and GIS layer files (GeoJSON). The Parquet label from the
     previous draft is gone. Not drawn: the numbers database, hand-collected listings, Census, FRED and the weekday briefing.
-  - **Open decisions touched by the diagram.** The owner has deferred them, so none is marked decided. #5 (memory of each user): a
-    User Database is drawn, so some per-user storage is intended, but what it holds and whether users can see or clear it is open.
-    #9 (NewsBreak): kept behind web scrapers, which points to option (b); the method is not chosen. #8 (Parquet): no longer drawn;
-    confirm it can be dropped.
+  - **Open decisions touched by the diagram** (none is marked decided; the owner has deferred them): #5, a User Database is drawn,
+    so some per-user storage is intended, but what it holds and whether users can see or clear it is open. #9, NewsBreak is kept
+    behind web scrapers, which points to option (b); the method is not chosen. #8, Parquet is no longer drawn; confirm it can be
+    dropped. *Where: commit `117f34e`, branch `stack-diagram-v3`.*
+- **Asked: pull together everything the owner has asked for, from the initial creation, as the change log.** This file is that
+  rewrite. It merges the Nov 19 change log from the feed, the build session's history and this session's work, and adds a "Still
+  open" list. *Where: branch `stack-diagram-v3`.*
 
 ## 2026-12-08
-- Reviewed the recording of the Hampden-Sydney presentation (about 13 minutes, transcribed on the build machine; the transcript is
-  not stored in the repo). What it says about the design, checked against the build:
-  - **Matches the build:** chat through OpenWebUI; a system prompt and a tool-calling loop; scheduled data pulls from Redfin, Zillow
-    and Realtor.com; a scheduled local-news search; a GIS database reached through a tool; tools for GIS queries (acreage, zoning,
-    vacancy), live news and data refresh; residential and commercial.
-  - **Does not match yet:** a database of users and their past queries that builds a profile of what each user works on; a locally
-    hosted model as the default (the build defaults to Claude through an API; a local model is supported but untested); reuse in other
-    towns (the sources and prompt are Farmville-only).
-  - **Positioning stated, for the deck:** aimed at outward-facing users, not internal teams; low cost; open to everyone; each user's
-    queries stay personal and are not fed into a shared system. The $300 a month price for the paid platform and the claim that its
-    data is outdated are the team's statements: check and cite them before they go on a slide.
-- Added an Audience section to `prompts/system_prompt.md` (outward-facing, not an internal sales tool, each user's questions private).
-  No code changed.
-- In the Q&A the audience was told that these questions are design choices the team should make, not leave to an AI. They are logged
-  under Open decisions, with options. Nothing was built for them.
-- Pull request #1 (`gis-vectorize`) was merged into `main`: Town GIS parcels and `gis_query`, the chat server and Docker files, the
-  Chamber pages, the hand-collected listings import, briefings that cover the time since the last one, `prompts/system_prompt.md`,
-  `CLAUDE.md`, this change log and the version 2 stack diagram.
-- First Action run on the merged code (run 48191920875, about 7.5 minutes): it passed. The map data downloaded and was indexed on
-  GitHub (3,119 records; the vector store holds 4,159 pieces). Seven sources failed without failing the run:
+- **Asked: use the Hampden-Sydney presentation recording to edit the agent.** The 13-minute recording was transcribed on the build
+  machine (the transcript is not stored in the repo). It matches the build on chat through OpenWebUI, a system prompt and tool loop,
+  scheduled data pulls, a scheduled news search, a GIS tool (acreage, zoning, vacancy) and residential plus commercial coverage. It
+  describes things not built yet: a database of users and their past queries, a locally hosted model as the default, and reuse in
+  other towns. Positioning stated for the deck: outward-facing users, low cost, open to everyone, each user's queries personal and
+  not fed into a shared system. The $300 a month price for the paid platform and the claim that its data is outdated are the team's
+  statements: check and cite them before they go on a slide. In the Q&A the audience said these are design choices the team should
+  make, not leave to an AI, so they are logged under Open decisions with options and nothing was built for them. An Audience section
+  was added to `prompts/system_prompt.md` (outward-facing, not an internal sales tool, each user's questions private).
+  *Where: commit `4bbee7b`.*
+- **Asked: leave the open decisions for later.** Noted at the top of Open decisions. *Where: commit `5e7d83b`.*
+- **Asked: update the GitHub agent, then "open the pull request and merge it".** Pull request #1 (`gis-vectorize`) was merged into
+  `main`. It carried the Town GIS work, the chat server, the Chamber pages, the listings import, the weekday briefing logic, the
+  system prompt, `CLAUDE.md`, the first change log and the version 2 diagram. *Where: pull request #1, merge commit `c4f50b9`.*
+- **Asked: run the Action now.** Run 48191920875 passed in about 7.5 minutes. The map data downloaded and was indexed on GitHub
+  (3,119 records; the vector store holds 4,159 pieces). Seven sources failed without failing the run:
   - Redfin page (HTTP 405) and Realtor.com page (HTTP 429): blocked on GitHub's machines. Expected.
   - Realtor.com research files, zip and county: a bug in `_stream_csv`. The whole file is read, then "I/O operation on closed file"
     throws the data away. Reproduced locally. Not fixed yet.
   - Census: the API now requires a free key and `CENSUS_API_KEY` is not set.
   - FRED mortgage rate: timed out on the runner (the same request works from elsewhere). Needs retries.
   - Existing Land Use Map PDF: the PDF reader's safety limit. Needs error handling.
-- Noticed, not investigated: Zillow's value for 2026-09 changed from $273,134 (Nov 5 pull) to $264,431 (Dec 9 pull). The database
-  overwrites old values and keeps no history of revisions.
+
+  Also noticed, not investigated: Zillow's value for 2026-09 changed from $273,134 (Nov 5 pull) to $264,431 (Dec 9 pull). The
+  database overwrites old values and keeps no history of revisions. And all 23 Action briefings from Nov 5 to Dec 9 say "No LLM key
+  configured", so the Anthropic key is not reaching the Action. *Where: GitHub Actions run; no code change.*
+
+## 2026-12-02 and 2026-12-03 (no repo changes)
+- **Asked: what the system is looking to do, which tools it uses, what is left to finish it from the owner's revised diagram, and
+  whether it meets the pitch guidelines.** Answered in chat. The owner clarified that red in the diagram means "a difference in
+  design", not "incomplete". The to-do list from that review became open decisions 8 to 10.
+- **Asked: explain the harness, and show it on one slide.** A one-slide PowerPoint and a "Harness in One Slide" deck were made in
+  the feed. *Where: feed only.*
 
 ## 2026-12-01
-- **Decision (owner): refresh data and write briefings every weekday.** Options were weekly only, keep Monday and Friday briefings, or
-  daily data with a weekly briefing. The owner chose daily data and a daily briefing. The GitHub Action already ran every weekday;
-  the Claude scheduled briefing task moved from Monday and Friday to every weekday at 7:47 AM Eastern. Each briefing now covers the
-  time since the previous one (Monday covers the weekend) instead of a fixed 7 days.
-- **Decision (owner): update the stack diagram.** CoStar, LoopNet and Crexi were removed (no subscription, they block automated
-  readers) and replaced by hand-collected listings. Added the Chamber of Commerce, Town GIS, a metrics store next to the vector store,
-  and the weekday briefing. Saved as `docs/stack-diagram.svg`; the original sketch is kept in `docs/stack-diagram-original.png`.
-- Added `prompts/system_prompt.md` (the agent's system prompt, now editable on GitHub without code) and `CLAUDE.md` (rules for the
-  AI that builds the project). The prompt was rewritten from the owner's draft: the chat and the builder rules were separated, the
-  RAG description was corrected, paid sources were removed, and safety rules were added.
-- Reasoning log: the draft asked for step-by-step reasoning appended to the change log for every answer. Changed to a short
-  "how I got this" in answers, and change-log entries only for decisions that change the system. Revert if you want the full log.
+- **Asked: edit the owner's system prompt draft to fit anything missed.** The owner's draft chose a simple retrieval approach for the
+  chat and a modular, agent-style approach for the scheduled data pull, and set a role, task, output, a request to explain reasoning
+  step by step and log it, and four rules (knowledge folders, session-start crawl, a tools folder, stop and ask on design decisions).
+  It was rewritten into `prompts/system_prompt.md` (what the running agent sees) and `CLAUDE.md` (rules for the AI that builds the
+  project). The chat and builder rules were separated, the retrieval description was corrected, paid sources were removed and
+  safety rules were added. The step-by-step reasoning log was changed to a short "how I got this" in answers, with change-log
+  entries only for decisions that change the system. Revert if you want the full log. *Where: commit `bec0657` (via pull request #1).*
+- **Asked: refresh data and write briefings every weekday.** Options were weekly only, keep Monday and Friday briefings, or daily
+  data with a weekly briefing. The owner chose daily data and a daily briefing. The GitHub Action already ran every weekday; the
+  Claude scheduled briefing task moved from Monday and Friday to every weekday at 7:47 AM Eastern. Each briefing now covers the time
+  since the previous one (Monday covers the weekend) instead of a fixed 7 days. *Where: `bec0657`; the scheduled task is outside the repo.*
+- **Asked: change the diagram.** CoStar, LoopNet and Crexi were removed (no subscription, and they block automated readers) and
+  replaced by hand-collected listings. The Chamber of Commerce, Town GIS, a numbers store next to the vector store and the weekday
+  briefing were added. Saved as `docs/stack-diagram.svg` (now `docs/stack-diagram-v2-redraw.svg`). *Where: `bec0657`.*
+- **Created: this change log** (first version) and the "Open decisions" list.
+
+## 2026-11-30
+- **Asked: is the GIS data vectorized, how could it be, and "vectorize both".** Built: the town's ArcGIS layers are downloaded as
+  GeoJSON, a description of every parcel (about 3,100) and zone and district summaries are embedded for search, and a `gis_query`
+  tool answers exact questions (acreage, zoning, vacant or built, district, owner, distance, nearest water and sewer main). Only the
+  town's own ArcGIS service is used (the app also links Louisa County's map, which had skewed feature counts). Two mis-georeferenced
+  district layers are re-projected and kept only if they land inside the town. Descriptions were reworded to lead with size, use and
+  zoning after a test showed search by meaning cannot tell "large" from "small", so size questions go to `gis_query`.
+  *Where: commits `64225cb`, `6fbff28` (pull request #1).*
+- **Asked: mark up the diagram page and fill in the gaps, given no CoStar, LoopNet or Crexi subscriptions.** Added: a chat server
+  for OpenWebUI (`python -m fmv serve`, with a Dockerfile and compose file, not yet run end to end), the Farmville Area Chamber of
+  Commerce news and events pages, and a hand-collected listings import (`imports/listings/*.csv`). *Where: commit `16fa719`
+  (pull request #1). The "Farmville Agent Status Map" and "Farmville Stack Diagram" pages are in the feed.*
+- **Asked: build on the Rivet cluster `huge-grinder`. Not carried out.** The Rivet connector could not be attached to the session
+  and no application was chosen, so nothing was built or deployed. No Rivet credentials were stored.
+
+## 2026-11-19 (separate session; branch `claude/busy-gauss-q5wh87`; nothing merged)
+This is the "Farmville Agent Change Log" document from the feed, folded in. It covers decisions made after the first commit, all in
+one Claude Code session between Nov 9 and Nov 19: one commit for the worksheet (`4fb8632`), one for the PDF of the log (`a6c77bd`),
+no pull request, and no change to the agent code in `fmv/`.
+- **Change log and blueprint.** The change log was turned into a document (requested). A "Farmville Agent Blueprint" page was
+  published from the "Building effective agents" article. Its design proposals, none built:
+  - write 20 test questions with known answers first, then add one change at a time;
+  - tools: fixed lists of allowed values, clearer boundaries between tools, `list_metrics` merged into `metric_history`,
+    `compare_sources` and `calculate` added, and `refresh_data` moved out of chat;
+  - the chat stays one agent with a 10-step cap (a cheap router only if tests show savings);
+  - the refresh becomes a workflow with parallel fetching, code checks between steps and a second model that checks the briefing;
+  - left out: a lead agent with helpers, specialist agents and voting (about 8 tools and one market, so extra cost for no
+    measurable gain).
+- **Article reading.** The agent was classified as: chat is an agent, refresh is a workflow. A helper agent read the article so the
+  answer came from the page.
+
+## 2026-11-12
+- **Asked: break down the system using Anthropic's "Building effective agents" and say what to add.** Answered in chat, and the
+  "Farmville Agent Map" page was published in the feed (later updated to say weekday briefings). *Where: feed only.*
+
+## 2026-11-10
+- **Asked: log in to the owner's ArcGIS account to create area maps.** Not carried out: the session cannot sign in for the owner,
+  the owner declined the secure key form, and the owner dropped the request.
+- **Asked: can the agent be fine-tuned with guidelines, and does it update on GitHub?** Answered in chat (the instructions live in
+  the code and config; a plain-English guidelines file was suggested). Not built then; it became `prompts/system_prompt.md` on Dec 1.
+- **Asked: a scheduled task for a briefing twice a week (Monday and Friday) into the Claude feed.** Created as a Claude scheduled
+  task at 7:47 AM Eastern. It moved to every weekday on Dec 1. *Where: outside the repo.*
+
+## 2026-11-09 (separate session; branch `claude/busy-gauss-q5wh87`)
+- **Worksheet.** A Week 11 lab worksheet was completed with the agent's data and saved as `coursework/W11_Lab.ipynb`. Decisions
+  recorded in the feed log:
+  - Part 1: used the agent's own `seed/` data and `config.yaml` sources (requested); described each source's terms without
+    claiming one license; said the data is in hand with the Realtor.com files as the fallback; did not open
+    `.github/workflows/ANTHROPIC_API_KEY` because the permission system blocked the read.
+  - Part 2: the loader tries a local copy, then a clone with `GITHUB_TOKEN` from Colab Secrets, then a zip upload; documents load as
+    a list and metrics as a table, with a check cell that splits text like `fmv/store.py`; the cells were run with a small script,
+    so the saved outputs are not from Colab; the worksheet says Claude Code wrote the loader, not BoodleBox.
+  - Part 3: listed the 7 existing tools plus 7 unbuilt ideas; ruled out a plain pipeline, multiple or hierarchical agents and a
+    knowledge graph; chose a single-agent router plus one corrective behavior, which matches what `fmv/agent.py` already does.
+  - A repo zip with a `Farmville-Agent-/` folder at the top was made for the notebook, leaving out the API-key file and `.env`.
+  *Where: commit `4fb8632`; no pull request.*
+
+## 2026-11-05
+- **Asked: where to upload the agent, how to upload the zip to GitHub from an iPad, and "add the zip to my GitHub".** The owner
+  created the private repository `jbbradley7775/Farmville-Agent-` (13:56). The build session could not use its own GitHub token, so
+  it attached the new repo, cloned it (empty) and pushed the code as the first commit. *Where: commit `f5ab276`, 13:57, branch `main`.*
+- **Owner's own change:** `.github/workflows/ANTHROPIC_API_KEY`, a text file of setup instructions for the API key (14:29). It holds
+  no key (checked Dec 8). *Where: commit `a36cff5`.*
+- **Asked: what is going on in the market on 11/01/2026.** Answered from the seed data and a web search. No change.
+- **Asked: how to add the Anthropic key to the GitHub Action.** Instructions given; the owner reported adding the secret. The
+  Action's briefings still say "No LLM key configured" (see Still open). Also asked: what is in the briefing zip. Explained.
+
+## 2026-11-03
+- **Initial creation, in a separate Claude session ("Farmville VA market agent").** A retrieval agent for the Farmville, Virginia
+  real-estate market (Town of Farmville, ZIP 23901, Prince Edward County). Sources feed a vector store and a numbers database
+  (SQLite time series); changes are detected and flagged; an LLM agent with tools answers questions; briefings and alerts are
+  written. Built:
+  - sources: Town of Farmville pages and zoning PDFs, the town's ArcGIS map layer counts, the Redfin and Realtor.com market pages,
+    Realtor.com research files, Zillow home values, the FRED mortgage rate, Census data, the Farmville Herald and Google News feeds,
+    with optional HasData for blocked pages;
+  - the `fmv` package: sources, store, embeddings, LLM layer (Claude, OpenAI or a local Ollama model), agent, pipeline, CLI;
+  - `config.yaml`, `requirements.txt`, `.env.example`, a README, and starter data in `seed/` pulled on 2026-11-03;
+  - a GitHub Action that refreshes every weekday at 6:17 AM Eastern and attaches the briefing;
+  - a zip of the code delivered to the owner, and a market snapshot note. Pushed to GitHub on Nov 5 (above).
+
+---
+
+## Still open
+1. **The Anthropic key is not reaching the Action.** The owner added it as a secret on Nov 5, but all 23 briefings from Nov 5 to Dec 9
+   say "No LLM key configured". Check the secret is a repository secret named exactly `ANTHROPIC_API_KEY`.
+2. **`.github/workflows/ANTHROPIC_API_KEY`.** The Nov 19 log warned it might hold a real key. It holds only two lines of setup text, so
+   there is nothing to revoke. Deleting the file is optional.
+3. **Source fixes** from the Dec 8 run: the Realtor.com files bug, FRED retries, PDF handling, and a free Census key
+   (`CENSUS_API_KEY`).
+4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
+   whether to build the blueprint in the repo, starting with the tool descriptions.
+5. **Pending merge:** the `stack-diagram-v3` branch (the new diagram and this change log).
+6. **Open decisions**, below.
 
 ## Open decisions (waiting for the owner)
 _Deferred by the owner on 2026-12-08: these will be decided at a later date. Nothing is built for them until they are answered._
@@ -88,19 +206,9 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
 7. **More than Farmville.** The idea of carrying the system to other towns. Options: (a) stay Farmville-only for now (recommended);
    (b) make the town a setting in `config.yaml` (name, ZIP, county, GIS service, news feeds) so a second town is a copy of one file;
    (c) find each town's GIS service automatically (large and uncertain).
-8. **Parquet's role** (from the chat of Dec 2). Options: (a) alongside the GeoJSON files (recommended); (b) replace them; (c) the only
-   home of the GIS vectors.
-9. **NewsBreak** (Dec 2). Options: (a) drop it, since Google News covers the same stories (recommended); (b) read it with a browser or
-   paid scraper.
-10. **Memory between scheduled runs** (Dec 2). The weekday briefing session starts empty each time. Options: (a) the GitHub Action
-    saves a data snapshot on a separate branch and the session loads it (recommended); (b) leave as is; (c) drop the session and use
-    the Action with an API key.
-
-## 2026-11-30
-- Town GIS: downloads 9 layers, indexes a description of every parcel, adds the `gis_query` tool for exact spatial questions.
-  Kept only the town's own ArcGIS service (the app also links Louisa County). Repaired two mis-georeferenced district layers.
-- Chat server for OpenWebUI (`python -m fmv serve`), Docker files (not yet run), Chamber of Commerce pages, and the
-  `imports/listings/` CSV import for hand-collected listings.
-
-## 2026-11-03
-- First version: sources, vector store, metrics store, change detection, briefings, chat agent, daily GitHub Action.
+8. **Parquet's role.** Options: (a) alongside the GeoJSON files (recommended); (b) replace them; (c) the only home of the GIS vectors.
+9. **NewsBreak.** Options: (a) drop it, since Google News covers the same stories (recommended); (b) read it with a browser or paid
+   scraper.
+10. **Memory between scheduled runs.** The weekday briefing session starts empty each time. Options: (a) the GitHub Action saves a
+    data snapshot on a separate branch and the session loads it (recommended); (b) leave as is; (c) drop the session and use the
+    Action with an API key.
