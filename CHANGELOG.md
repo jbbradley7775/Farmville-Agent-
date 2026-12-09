@@ -17,6 +17,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Decision (owner): keep the Anthropic key out for now.** Without it, the Action's briefing stays the raw-data version, there is
+  no model behind `python -m fmv chat`, `ask` or the OpenWebUI chat window (a local model through Ollama would be the alternative, open
+  decision 6), and the AI reading of Redfin and Realtor.com page numbers stays off (those pages are blocked on GitHub anyway). The
+  weekday briefing written by a Claude session in the feed does not need the key. *Where: this change log and the README status.*
 - **Asked: fix the Realtor.com, FRED and PDF source bugs** (the three that failed in the Dec 8 Action run for code or timeout
   reasons). Root causes and fixes:
   - **Realtor.com research files.** The code read the download through a text wrapper that hit "I/O operation on closed file" at the
@@ -31,8 +35,11 @@ which is folded in below. Times are US Eastern unless marked UTC.
     no longer fail a whole PDF, and a page that hits the limit is retried once with 5 times the limit (4 seconds for this map, 301
     characters of text). Works on pypdf 7.3.1 (what the Action installs) and on 6.17.0.
   - **Retries.** All sources now retry once on timeouts, dropped connections and 502, 503 or 504 answers, never on 4xx (blocks).
-  - Not yet confirmed on GitHub's machines. Census (needs a key) and the blocked Redfin and Realtor.com pages are unchanged.
-  *Where: branch `fix-source-bugs`.*
+  - **Confirmed on GitHub** (Action run 48201137121 after the merge, 4 minutes 19 seconds): the Realtor.com files gave 1,125 points
+    each (ZIP and county), FRED gave 104, and the Existing Land Use Map was read. Source errors fell from 7 to 3: Census (needs a
+    key) and the blocked Redfin and Realtor.com pages. The briefing now includes the Realtor.com research figures and the mortgage
+    rate (7.21% for Dec 3).
+  *Where: pull request #7.*
 - **Asked: tweak the Read Me and the GitHub README using three questions** (why it is needed, how the solution is designed, how the
   project is organized). The owner's Read Me draft (the plain-language overview) was used as the base. The GitHub `README.md` now
   opens with: (1) why the project exists (the problem, who has it, what is wrong with how they handle it now, from the customer
@@ -210,12 +217,13 @@ no pull request, and no change to the agent code in `fmv/`.
 ---
 
 ## Still open
-1. **The Anthropic key is not reaching the Action.** The owner added it as a secret on Nov 5, but all 23 briefings from Nov 5 to Dec 9
-   say "No LLM key configured". Check the secret is a repository secret named exactly `ANTHROPIC_API_KEY`.
+1. **The Anthropic key is left out for now (owner's decision, Dec 9).** The secret added on Nov 5 was never picked up: all 23 Action
+   briefings from Nov 5 to Dec 9 say "No LLM key configured". If it is added later, check it is a repository secret named exactly
+   `ANTHROPIC_API_KEY`. See open decision 6 for the language model.
 2. **`.github/workflows/ANTHROPIC_API_KEY`.** The Nov 19 log warned it might hold a real key. It holds only two lines of setup text, so
    there is nothing to revoke. Deleting the file is optional.
-3. **Census key.** Census needs a free key (`CENSUS_API_KEY`). The Realtor.com files, FRED and PDF fixes are in; confirm them on the
-   next Action run.
+3. **Census key.** Census needs a free key (`CENSUS_API_KEY`). The Realtor.com files, FRED and PDF fixes are in and were confirmed on
+   GitHub on Dec 9.
 4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
    whether to build the blueprint in the repo, starting with the tool descriptions.
 5. **Five more customer discovery interviews**, per the owner's notes, ideally including people in Farmville and Prince Edward County.
