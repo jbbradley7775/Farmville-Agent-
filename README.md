@@ -53,7 +53,7 @@ The original notes are in the same folder as a PDF. They name the people intervi
 
 - `prompts/system_prompt.md` is the agent's system prompt. Edit it on GitHub to change how the agent answers; no code change needed.
 - `CLAUDE.md` holds the rules for the AI that builds the project, and `CHANGELOG.md` records changes and decisions.
-- `docs/stack-diagram.png` is the architecture diagram (the owner's version 3). An earlier redraw is kept next to it for reference only.
+- `docs/stack-diagram.png` is the architecture diagram (the owner's version 3).
 
 ## Chat window (OpenWebUI)
 

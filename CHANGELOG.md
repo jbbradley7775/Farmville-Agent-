@@ -18,9 +18,9 @@ which is folded in below. Times are US Eastern unless marked UTC.
 
 ## 2026-12-09
 - **Asked: stop using the earlier version of the diagram.** The owner deleted the first sketch (`docs/stack-diagram-original.png`) on
-  Dec 8. The lines in `CLAUDE.md`, the README and this log that still pointed to it were corrected, and the earlier redraw is now
-  marked as reference only. The redraw file itself was left in place; delete it if you want no earlier version in the repo.
-  *Where: branch `remove-original-sketch-refs`.*
+  Dec 8. The lines in `CLAUDE.md`, the README and this log that still pointed to it were corrected (pull request #4). The owner
+  then asked for the earlier redraw (`docs/stack-diagram-v2-redraw.svg`) to be deleted too, so `docs/stack-diagram.png` (version 3)
+  is now the only diagram in the repo. Earlier versions remain in the git history. *Where: pull requests #4 and #5.*
 - **Asked: upload the customer discovery PDF and create a customer discovery section.** The owner's notes from six interviews with
   CRE professionals (`Customer_Discovery.pdf`) are now in `docs/customer-discovery/`, with a page that turns them into six themes, a
   table of how the agent lines up (what it does today and the gaps), the owner's ideas from the notes, and what is next. The README
@@ -29,7 +29,7 @@ which is folded in below. Times are US Eastern unless marked UTC.
   *Where: branch `customer-discovery`.*
 - **Asked: use the new diagram as the stack diagram.** The owner's version 3 is now the project's stack diagram:
   `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch was removed by the owner on Dec 8 (commit
-  `98bc90f`) and is no longer used. The earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg` for reference only.
+  `98bc90f`) and is no longer used. The earlier redraw, `docs/stack-diagram-v2-redraw.svg`, was deleted later the same day.
   `CLAUDE.md` and the README point to the new file.
   - The two red boxes (LLM and LLM Calls Tools) mark a design difference, per the owner, not unfinished work.
   - **Matches the build:** chat through OpenWebUI, the user query, the system prompt with tool instructions, the LLM calling tools,
@@ -98,7 +98,7 @@ which is folded in below. Times are US Eastern unless marked UTC.
   since the previous one (Monday covers the weekend) instead of a fixed 7 days. *Where: `bec0657`; the scheduled task is outside the repo.*
 - **Asked: change the diagram.** CoStar, LoopNet and Crexi were removed (no subscription, and they block automated readers) and
   replaced by hand-collected listings. The Chamber of Commerce, Town GIS, a numbers store next to the vector store and the weekday
-  briefing were added. Saved as `docs/stack-diagram.svg` (now `docs/stack-diagram-v2-redraw.svg`). *Where: `bec0657`.*
+  briefing were added. Saved as `docs/stack-diagram.svg` (deleted Dec 9; see below). *Where: `bec0657`.*
 - **Created: this change log** (first version) and the "Open decisions" list.
 
 ## 2026-11-30
