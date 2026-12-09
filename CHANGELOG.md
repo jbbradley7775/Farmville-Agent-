@@ -17,6 +17,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Decision (owner): keep the Anthropic key out for now.** Without it, the Action's briefing stays the raw-data version, there is
+  no model behind `python -m fmv chat`, `ask` or the OpenWebUI chat window (a local model through Ollama would be the alternative, open
+  decision 6), and the AI reading of Redfin and Realtor.com page numbers stays off (those pages are blocked on GitHub anyway). The
+  weekday briefing written by a Claude session in the feed does not need the key. *Where: this change log and the README status.*
 - **Asked: fix the Realtor.com, FRED and PDF source bugs** (the three that failed in the Dec 8 Action run for code or timeout
   reasons). Root causes and fixes:
   - **Realtor.com research files.** The code read the download through a text wrapper that hit "I/O operation on closed file" at the
@@ -213,8 +217,9 @@ no pull request, and no change to the agent code in `fmv/`.
 ---
 
 ## Still open
-1. **The Anthropic key is not reaching the Action.** The owner added it as a secret on Nov 5, but all 23 briefings from Nov 5 to Dec 9
-   say "No LLM key configured". Check the secret is a repository secret named exactly `ANTHROPIC_API_KEY`.
+1. **The Anthropic key is left out for now (owner's decision, Dec 9).** The secret added on Nov 5 was never picked up: all 23 Action
+   briefings from Nov 5 to Dec 9 say "No LLM key configured". If it is added later, check it is a repository secret named exactly
+   `ANTHROPIC_API_KEY`. See open decision 6 for the language model.
 2. **`.github/workflows/ANTHROPIC_API_KEY`.** The Nov 19 log warned it might hold a real key. It holds only two lines of setup text, so
    there is nothing to revoke. Deleting the file is optional.
 3. **Census key.** Census needs a free key (`CENSUS_API_KEY`). The Realtor.com files, FRED and PDF fixes are in and were confirmed on
