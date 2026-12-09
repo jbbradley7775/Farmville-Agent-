@@ -9,7 +9,7 @@ which is folded in below. Times are US Eastern unless marked UTC.
 
 **Where to find things**
 - `main`: the live version. Pull request #1 (Dec 8) brought in everything from Nov 30 and Dec 1.
-- `stack-diagram-v3`: the Dec 9 diagram and change-log updates. Pushed, not merged.
+- `stack-diagram-v3`: the Dec 9 diagram and change-log updates. Merged on Dec 9 by pull request #2 (merge commit `b227690`).
 - `claude/busy-gauss-q5wh87`: the Nov 9 to 19 coursework session (W11 lab notebook and a PDF of the Nov 19 change log). Not merged.
   No agent code changed there.
 - `claude/zen-shannon-7u0buh`: an unrelated sports picks agent that was moved to its own repository. Not part of this system.
@@ -33,10 +33,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
   - **Open decisions touched by the diagram** (none is marked decided; the owner has deferred them): #5, a User Database is drawn,
     so some per-user storage is intended, but what it holds and whether users can see or clear it is open. #9, NewsBreak is kept
     behind web scrapers, which points to option (b); the method is not chosen. #8, Parquet is no longer drawn; confirm it can be
-    dropped. *Where: commit `117f34e`, branch `stack-diagram-v3`.*
+    dropped. *Where: commit `117f34e`, pull request #2.*
 - **Asked: pull together everything the owner has asked for, from the initial creation, as the change log.** This file is that
   rewrite. It merges the Nov 19 change log from the feed, the build session's history and this session's work, and adds a "Still
-  open" list. *Where: branch `stack-diagram-v3`.*
+  open" list. *Where: commit `fac3a83`, pull request #2.*
 
 ## 2026-12-08
 - **Asked: use the Hampden-Sydney presentation recording to edit the agent.** The 13-minute recording was transcribed on the build
@@ -181,8 +181,7 @@ no pull request, and no change to the agent code in `fmv/`.
    (`CENSUS_API_KEY`).
 4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
    whether to build the blueprint in the repo, starting with the tool descriptions.
-5. **Pending merge:** the `stack-diagram-v3` branch (the new diagram and this change log).
-6. **Open decisions**, below.
+5. **Open decisions**, below.
 
 ## Open decisions (waiting for the owner)
 _Deferred by the owner on 2026-12-08: these will be decided at a later date. Nothing is built for them until they are answered._
