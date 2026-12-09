@@ -2,6 +2,26 @@
 
 Newest first. Each entry says what changed and why. Design decisions are listed with the options that were offered.
 
+## 2026-12-09
+- **Decision (owner): new stack diagram.** The owner's updated diagram (version 3) is now the project's stack diagram:
+  `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png`, and the
+  earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg`. `CLAUDE.md` and the README point to the new file.
+- The new diagram checked against the build. The two red boxes (LLM and LLM Calls Tools) mark a design difference, per the owner,
+  not unfinished work.
+  - **Matches the build:** chat through OpenWebUI, the user query, the system prompt with tool instructions, the LLM calling tools,
+    a scheduled checker calling Redfin, Zillow and Realtor.com, local news (Farmville Herald, Chamber of Commerce), results appended
+    to one database that the LLM reads through an "Accesses the DB" step. CoStar, LoopNet and Crexi stay out.
+  - **Not built yet:** a **User Database** with an "Append user history to User DB" step next to the chat interface; and **Web
+    Scrapers** for the news sources including NewsBreak, with an "Append Results to DB" step. The build reads news through feeds and
+    page fetches, and NewsBreak's headlines only appear after JavaScript runs, so it would need a browser-based scraper.
+  - **Differs in shape:** the diagram shows one "GIS Vector Database" as the single store. The build keeps three: a vector store
+    (parcel descriptions, pages, news), a numbers database (SQLite) and GIS layer files (GeoJSON). The Parquet label from the
+    previous draft is gone. Not drawn: the numbers database, hand-collected listings, Census, FRED and the weekday briefing.
+  - **Open decisions touched by the diagram.** The owner has deferred them, so none is marked decided. #5 (memory of each user): a
+    User Database is drawn, so some per-user storage is intended, but what it holds and whether users can see or clear it is open.
+    #9 (NewsBreak): kept behind web scrapers, which points to option (b); the method is not chosen. #8 (Parquet): no longer drawn;
+    confirm it can be dropped.
+
 ## 2026-12-08
 - Reviewed the recording of the Hampden-Sydney presentation (about 13 minutes, transcribed on the build machine; the transcript is
   not stored in the repo). What it says about the design, checked against the build:
@@ -18,6 +38,19 @@ Newest first. Each entry says what changed and why. Design decisions are listed 
   No code changed.
 - In the Q&A the audience was told that these questions are design choices the team should make, not leave to an AI. They are logged
   under Open decisions, with options. Nothing was built for them.
+- Pull request #1 (`gis-vectorize`) was merged into `main`: Town GIS parcels and `gis_query`, the chat server and Docker files, the
+  Chamber pages, the hand-collected listings import, briefings that cover the time since the last one, `prompts/system_prompt.md`,
+  `CLAUDE.md`, this change log and the version 2 stack diagram.
+- First Action run on the merged code (run 48191920875, about 7.5 minutes): it passed. The map data downloaded and was indexed on
+  GitHub (3,119 records; the vector store holds 4,159 pieces). Seven sources failed without failing the run:
+  - Redfin page (HTTP 405) and Realtor.com page (HTTP 429): blocked on GitHub's machines. Expected.
+  - Realtor.com research files, zip and county: a bug in `_stream_csv`. The whole file is read, then "I/O operation on closed file"
+    throws the data away. Reproduced locally. Not fixed yet.
+  - Census: the API now requires a free key and `CENSUS_API_KEY` is not set.
+  - FRED mortgage rate: timed out on the runner (the same request works from elsewhere). Needs retries.
+  - Existing Land Use Map PDF: the PDF reader's safety limit. Needs error handling.
+- Noticed, not investigated: Zillow's value for 2026-09 changed from $273,134 (Nov 5 pull) to $264,431 (Dec 9 pull). The database
+  overwrites old values and keeps no history of revisions.
 
 ## 2026-12-01
 - **Decision (owner): refresh data and write briefings every weekday.** Options were weekly only, keep Monday and Friday briefings, or

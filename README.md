@@ -47,7 +47,7 @@ Settings are in the `gis:` block of `config.yaml` (layers to download, owner nam
 
 - `prompts/system_prompt.md` is the agent's system prompt. Edit it on GitHub to change how the agent answers; no code change needed.
 - `CLAUDE.md` holds the rules for the AI that builds the project, and `CHANGELOG.md` records changes and decisions.
-- `docs/stack-diagram.svg` is the architecture diagram.
+- `docs/stack-diagram.png` is the architecture diagram (the owner's version 3). Earlier versions are kept next to it in `docs/`.
 
 ## Chat window (OpenWebUI)
 
