@@ -17,6 +17,12 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Asked: upload the customer discovery PDF and create a customer discovery section.** The owner's notes from six interviews with
+  CRE professionals (`Customer_Discovery.pdf`) are now in `docs/customer-discovery/`, with a page that turns them into six themes, a
+  table of how the agent lines up (what it does today and the gaps), the owner's ideas from the notes, and what is next. The README
+  has a short Customer discovery section that links to it. The page uses roles, not names; the PDF names the people interviewed and
+  their employers, so it should be anonymized before the repository is made public. Open decision 11 was added for the ideas.
+  *Where: branch `customer-discovery`.*
 - **Asked: use the new diagram as the stack diagram.** The owner's version 3 is now the project's stack diagram:
   `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png` and the
   earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg`. `CLAUDE.md` and the README point to the new file.
@@ -181,7 +187,8 @@ no pull request, and no change to the agent code in `fmv/`.
    (`CENSUS_API_KEY`).
 4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
    whether to build the blueprint in the repo, starting with the tool descriptions.
-5. **Open decisions**, below.
+5. **Five more customer discovery interviews**, per the owner's notes, ideally including people in Farmville and Prince Edward County.
+6. **Open decisions**, below.
 
 ## Open decisions (waiting for the owner)
 _Deferred by the owner on 2026-12-08: these will be decided at a later date. Nothing is built for them until they are answered._
@@ -211,3 +218,7 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
 10. **Memory between scheduled runs.** The weekday briefing session starts empty each time. Options: (a) the GitHub Action saves a
     data snapshot on a separate branch and the session loads it (recommended); (b) leave as is; (c) drop the session and use the
     Action with an API key.
+11. **Ideas from customer discovery** (decades of maps and growth analysis, a development map, building age and maintenance).
+    Options: (a) keep them as ideas until the five more interviews are done (recommended); (b) prototype the development map from
+    the Town GIS layers already loaded (parcels, zoning, vacancy, utilities, districts), the closest to what exists; (c) go for the
+    multi-market versions, which depend on open decision 7 and on data not yet collected.
