@@ -3,7 +3,6 @@
   metrics -> [{source, geo, name, period, value, unit}]              (go to the SQLite time-series DB)
 Fetchers never raise; failures are reported in the run log so one dead source doesn't stop the rest."""
 import csv
-import gzip
 import io
 import json
 import os
@@ -11,6 +10,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
+import zlib
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
@@ -27,10 +28,21 @@ class Http:
                                "Accept-Language": "en-US,en;q=0.9"})
         self.timeout = cfg["http"].get("timeout", 40)
 
-    def get(self, url, **kw):
-        r = self.s.get(url, timeout=self.timeout, **kw)
-        r.raise_for_status()
-        return r
+    def get(self, url, retries=1, timeout=None, **kw):
+        """GET with retries on timeouts, dropped connections and 502/503/504, waiting 2 s, then 6 s, between tries.
+        4xx answers (403, 405, 429) mean the site is blocking us, so they are never retried."""
+        for attempt in range(retries + 1):
+            last = attempt == retries
+            try:
+                r = self.s.get(url, timeout=timeout or self.timeout, **kw)
+            except (requests.Timeout, requests.ConnectionError):
+                if last:
+                    raise
+            else:
+                if r.status_code not in (502, 503, 504) or last:
+                    r.raise_for_status()
+                    return r
+            time.sleep(2 * 3 ** attempt)
 
 
 # --------------------------------------------------------------------------- HasData (optional, paid)
@@ -119,11 +131,37 @@ def extract_metrics_llm(llm: LLM, cfg: dict, text: str, tag: str):
              "value": r.get("value"), "unit": r.get("unit", "")} for r in rows if isinstance(r, dict) and r.get("name")]
 
 
+def _pdf_text(data: bytes) -> str:
+    """Text of every page. A page that cannot be read is skipped instead of failing the whole PDF. Big map pages can hit
+    pypdf 7's safety limit on content-stream size (LimitReachedError, 'Reached maximum number of tokens per stream'); those
+    pages are retried once with 5x the limit. Our PDFs come from the town's own site (listed in config.yaml), not from
+    strangers, so the higher limit is acceptable."""
+    from pypdf import PdfReader
+    try:
+        from pypdf import apply_configuration            # pypdf 7+ only
+    except ImportError:
+        apply_configuration = None
+    reader = PdfReader(io.BytesIO(data))
+    parts = []
+    for i, page in enumerate(reader.pages):
+        try:
+            parts.append(page.extract_text() or "")
+        except Exception as e:  # noqa: BLE001 - one bad page must not drop the document
+            text = ""
+            if apply_configuration and type(e).__name__ == "LimitReachedError":
+                try:
+                    with apply_configuration(stream_parsing_work_maximum_count=10_000_000):
+                        text = PdfReader(io.BytesIO(data)).pages[i].extract_text() or ""
+                except Exception:  # noqa: BLE001
+                    pass
+            parts.append(text)
+    return "\n".join(p for p in parts if p)
+
+
 def fetch_pdf(http: Http, cfg: dict, item: dict):
     r = http.get(item["url"])
     try:
-        from pypdf import PdfReader
-        text = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(r.content)).pages)
+        text = _pdf_text(r.content)
     except ImportError:
         text = f"PDF document '{item['title']}' ({len(r.content)} bytes). Install pypdf to index its text."
     return [{"url": item["url"], "title": item["title"], "text": text or item["title"], "source": "pdf",
@@ -283,11 +321,30 @@ def fetch_hasdata_listings(cfg: dict):
 
 
 # --------------------------------------------------------------------------- free datasets
+def _stream_lines(r, gz: bool):
+    """Yield the lines of a streamed response as text, each ending in a newline. Reading `r.raw` through a text wrapper
+    raised 'I/O operation on closed file' at the end of a long file and threw the whole download away, so this reads
+    in chunks instead."""
+    unzip = zlib.decompressobj(16 + zlib.MAX_WBITS) if gz else None      # 16 + MAX_WBITS = gzip framing
+    rest = b""
+    for chunk in r.iter_content(chunk_size=1 << 20):
+        rest += unzip.decompress(chunk) if gz else chunk
+        *lines, rest = rest.split(b"\n")
+        for line in lines:
+            yield line.decode("utf-8", "ignore").rstrip("\r") + "\n"
+    if gz:
+        rest += unzip.flush()
+    if rest:
+        yield rest.decode("utf-8", "ignore") + "\n"
+
+
 def _stream_csv(http: Http, url: str, gz: bool = False, delimiter: str = ","):
     r = http.s.get(url, stream=True, timeout=600)
-    r.raise_for_status()
-    raw = gzip.GzipFile(fileobj=r.raw) if gz else r.raw
-    yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8", errors="ignore"), delimiter=delimiter)
+    try:
+        r.raise_for_status()
+        yield from csv.DictReader(_stream_lines(r, gz), delimiter=delimiter)
+    finally:
+        r.close()
 
 
 RDC_FIELDS = {"median_listing_price": "usd", "active_listing_count": "count", "median_days_on_market": "days",
@@ -328,8 +385,12 @@ def fetch_zillow_zhvi(http: Http, cfg: dict):
 
 
 def fetch_fred(http: Http, cfg: dict, series: str = "MORTGAGE30US"):
+    # FRED stalls (read timeout) on automated requests that give no contact address, so identify ourselves with one. This is
+    # honest identification, not a disguise. Wait longer than usual and try up to 3 times, since FRED can be slow.
+    ua = f"{cfg['http']['user_agent']} (+{cfg['http'].get('contact_url', 'https://github.com/jbbradley7775/Farmville-Agent-')})"
     rows = list(csv.DictReader(io.StringIO(http.get(
-        "https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": series}).text)))
+        "https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": series}, headers={"User-Agent": ua},
+        timeout=60, retries=2).text)))
     out = []
     for r in rows[-104:]:
         date = r.get("observation_date") or r.get("DATE")
