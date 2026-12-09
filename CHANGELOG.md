@@ -9,7 +9,7 @@ which is folded in below. Times are US Eastern unless marked UTC.
 
 **Where to find things**
 - `main`: the live version. Pull request #1 (Dec 8) brought in everything from Nov 30 and Dec 1.
-- `stack-diagram-v3`: the Dec 9 diagram and change-log updates. Pushed, not merged.
+- `stack-diagram-v3`: the Dec 9 diagram and change-log updates. Merged on Dec 9 by pull request #2 (merge commit `b227690`).
 - `claude/busy-gauss-q5wh87`: the Nov 9 to 19 coursework session (W11 lab notebook and a PDF of the Nov 19 change log). Not merged.
   No agent code changed there.
 - `claude/zen-shannon-7u0buh`: an unrelated sports picks agent that was moved to its own repository. Not part of this system.
@@ -17,6 +17,12 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Asked: upload the customer discovery PDF and create a customer discovery section.** The owner's notes from six interviews with
+  CRE professionals (`Customer_Discovery.pdf`) are now in `docs/customer-discovery/`, with a page that turns them into six themes, a
+  table of how the agent lines up (what it does today and the gaps), the owner's ideas from the notes, and what is next. The README
+  has a short Customer discovery section that links to it. The page uses roles, not names; the PDF names the people interviewed and
+  their employers, so it should be anonymized before the repository is made public. Open decision 11 was added for the ideas.
+  *Where: branch `customer-discovery`.*
 - **Asked: use the new diagram as the stack diagram.** The owner's version 3 is now the project's stack diagram:
   `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png` and the
   earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg`. `CLAUDE.md` and the README point to the new file.
@@ -33,10 +39,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
   - **Open decisions touched by the diagram** (none is marked decided; the owner has deferred them): #5, a User Database is drawn,
     so some per-user storage is intended, but what it holds and whether users can see or clear it is open. #9, NewsBreak is kept
     behind web scrapers, which points to option (b); the method is not chosen. #8, Parquet is no longer drawn; confirm it can be
-    dropped. *Where: commit `117f34e`, branch `stack-diagram-v3`.*
+    dropped. *Where: commit `117f34e`, pull request #2.*
 - **Asked: pull together everything the owner has asked for, from the initial creation, as the change log.** This file is that
   rewrite. It merges the Nov 19 change log from the feed, the build session's history and this session's work, and adds a "Still
-  open" list. *Where: branch `stack-diagram-v3`.*
+  open" list. *Where: commit `fac3a83`, pull request #2.*
 
 ## 2026-12-08
 - **Asked: use the Hampden-Sydney presentation recording to edit the agent.** The 13-minute recording was transcribed on the build
@@ -181,7 +187,7 @@ no pull request, and no change to the agent code in `fmv/`.
    (`CENSUS_API_KEY`).
 4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
    whether to build the blueprint in the repo, starting with the tool descriptions.
-5. **Pending merge:** the `stack-diagram-v3` branch (the new diagram and this change log).
+5. **Five more customer discovery interviews**, per the owner's notes, ideally including people in Farmville and Prince Edward County.
 6. **Open decisions**, below.
 
 ## Open decisions (waiting for the owner)
@@ -212,3 +218,7 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
 10. **Memory between scheduled runs.** The weekday briefing session starts empty each time. Options: (a) the GitHub Action saves a
     data snapshot on a separate branch and the session loads it (recommended); (b) leave as is; (c) drop the session and use the
     Action with an API key.
+11. **Ideas from customer discovery** (decades of maps and growth analysis, a development map, building age and maintenance).
+    Options: (a) keep them as ideas until the five more interviews are done (recommended); (b) prototype the development map from
+    the Town GIS layers already loaded (parcels, zoning, vacancy, utilities, districts), the closest to what exists; (c) go for the
+    multi-market versions, which depend on open decision 7 and on data not yet collected.

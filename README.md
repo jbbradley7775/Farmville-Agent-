@@ -43,6 +43,12 @@ Settings are in the `gis:` block of `config.yaml` (layers to download, owner nam
 - The town's Historic District and Main Street District layers are georeferenced wrongly (they plot in western China). The download re-projects them from Virginia South State Plane and keeps them only if they then land inside the town. This needs `pyproj`; without it those two layers are skipped.
 - Town GIS is compiled data, not a legal survey. Owner mailing street addresses are never stored in descriptions, only the city, state and ZIP.
 
+## Customer discovery
+
+Interviews with commercial real estate professionals shape what the agent should do. Six are done and five more are planned. The
+themes, how the agent lines up with them and the open ideas are in [`docs/customer-discovery/`](docs/customer-discovery/README.md).
+The original notes are in the same folder as a PDF. They name the people interviewed, so keep the repository private.
+
 ## Prompts and project rules
 
 - `prompts/system_prompt.md` is the agent's system prompt. Edit it on GitHub to change how the agent answers; no code change needed.
