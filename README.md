@@ -89,7 +89,7 @@ A research assistant for Farmville real estate (Town of Farmville, ZIP 23901, Pr
 
 As of 2026-12-09. Everything below is on `main`.
 - **Working:** the weekday data pull on GitHub, the town's parcel data with exact map questions and a searchable parcel library, and a weekday briefing written by a Claude session.
-- **Partly working:** the Action's own briefing is the raw-data version, because the Anthropic key is not reaching it. In the first run on the new code, 7 sources failed. Three are fixed in code and not yet confirmed on GitHub (the Realtor.com research files, the FRED mortgage rate and one town PDF). Census needs a free key. The Redfin and Realtor.com pages are blocked on GitHub's machines.
+- **Partly working:** the Action's own briefing is the raw-data version, because the Anthropic key is not reaching it. In the first run on the new code, 7 sources failed. Three were fixed and confirmed on GitHub on Dec 9 (the Realtor.com research files, the FRED mortgage rate and one town PDF). Three still fail: Census needs a free key, and the Redfin and Realtor.com pages are blocked on GitHub's machines.
 - **Built, not run end to end:** the chat window and its Docker setup.
 - **Planned:** the User Database and the news Web Scrapers from the diagram, and five more customer interviews.
 
