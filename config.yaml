@@ -31,6 +31,7 @@ alerts:
 
 http:
   user_agent: "FarmvilleMarketAgent/1.0 (research use)"
+  contact_url: "https://github.com/jbbradley7775/Farmville-Agent-"   # added to the user agent where a site needs a contact (FRED)
   timeout: 40
 
 sources:

@@ -17,6 +17,22 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Asked: fix the Realtor.com, FRED and PDF source bugs** (the three that failed in the Dec 8 Action run for code or timeout
+  reasons). Root causes and fixes:
+  - **Realtor.com research files.** The code read the download through a text wrapper that hit "I/O operation on closed file" at the
+    end of the file and discarded every row. It now reads in chunks. Tested on the live files: county 1,125 data points and ZIP
+    23901 1,125 data points, 2016-07 to 2026-11. The ZIP file is 852 MB and is downloaded on every run; skipping it when unchanged
+    would be a worthwhile follow-up.
+  - **FRED mortgage rate.** Not a slow server and not fixable by retries: FRED stalls requests whose user agent has no contact
+    address (tested: the same request with one answers at once). The request now identifies the project with a contact URL (new
+    `http.contact_url` setting, used only for FRED), waits up to 60 seconds and tries up to 3 times. Tested: 104 weekly points, latest
+    2026-12-03 at 7.21%.
+  - **Town PDF.** pypdf 7 added a safety limit on content-stream size, and the Existing Land Use Map page exceeds it. One bad page can
+    no longer fail a whole PDF, and a page that hits the limit is retried once with 5 times the limit (4 seconds for this map, 301
+    characters of text). Works on pypdf 7.3.1 (what the Action installs) and on 6.17.0.
+  - **Retries.** All sources now retry once on timeouts, dropped connections and 502, 503 or 504 answers, never on 4xx (blocks).
+  - Not yet confirmed on GitHub's machines. Census (needs a key) and the blocked Redfin and Realtor.com pages are unchanged.
+  *Where: branch `fix-source-bugs`.*
 - **Asked: tweak the Read Me and the GitHub README using three questions** (why it is needed, how the solution is designed, how the
   project is organized). The owner's Read Me draft (the plain-language overview) was used as the base. The GitHub `README.md` now
   opens with: (1) why the project exists (the problem, who has it, what is wrong with how they handle it now, from the customer
@@ -78,10 +94,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
   (3,119 records; the vector store holds 4,159 pieces). Seven sources failed without failing the run:
   - Redfin page (HTTP 405) and Realtor.com page (HTTP 429): blocked on GitHub's machines. Expected.
   - Realtor.com research files, zip and county: a bug in `_stream_csv`. The whole file is read, then "I/O operation on closed file"
-    throws the data away. Reproduced locally. Not fixed yet.
+    throws the data away. Reproduced locally. Fixed Dec 9.
   - Census: the API now requires a free key and `CENSUS_API_KEY` is not set.
-  - FRED mortgage rate: timed out on the runner (the same request works from elsewhere). Needs retries.
-  - Existing Land Use Map PDF: the PDF reader's safety limit. Needs error handling.
+  - FRED mortgage rate: timed out on the runner (the same request works from elsewhere). Fixed Dec 9; the cause was not retries.
+  - Existing Land Use Map PDF: the PDF reader's safety limit. Fixed Dec 9.
 
   Also noticed, not investigated: Zillow's value for 2026-09 changed from $273,134 (Nov 5 pull) to $264,431 (Dec 9 pull). The
   database overwrites old values and keeps no history of revisions. And all 23 Action briefings from Nov 5 to Dec 9 say "No LLM key
@@ -198,8 +214,8 @@ no pull request, and no change to the agent code in `fmv/`.
    say "No LLM key configured". Check the secret is a repository secret named exactly `ANTHROPIC_API_KEY`.
 2. **`.github/workflows/ANTHROPIC_API_KEY`.** The Nov 19 log warned it might hold a real key. It holds only two lines of setup text, so
    there is nothing to revoke. Deleting the file is optional.
-3. **Source fixes** from the Dec 8 run: the Realtor.com files bug, FRED retries, PDF handling, and a free Census key
-   (`CENSUS_API_KEY`).
+3. **Census key.** Census needs a free key (`CENSUS_API_KEY`). The Realtor.com files, FRED and PDF fixes are in; confirm them on the
+   next Action run.
 4. **Coursework items** from the Nov 19 log: confirm the "Claude Code, not BoodleBox" wording in Part 2 of the W11 worksheet; decide
    whether to build the blueprint in the repo, starting with the tool descriptions.
 5. **Five more customer discovery interviews**, per the owner's notes, ideally including people in Farmville and Prince Edward County.
