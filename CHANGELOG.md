@@ -17,6 +17,10 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Asked: stop using the earlier version of the diagram.** The owner deleted the first sketch (`docs/stack-diagram-original.png`) on
+  Dec 8. The lines in `CLAUDE.md`, the README and this log that still pointed to it were corrected, and the earlier redraw is now
+  marked as reference only. The redraw file itself was left in place; delete it if you want no earlier version in the repo.
+  *Where: branch `remove-original-sketch-refs`.*
 - **Asked: upload the customer discovery PDF and create a customer discovery section.** The owner's notes from six interviews with
   CRE professionals (`Customer_Discovery.pdf`) are now in `docs/customer-discovery/`, with a page that turns them into six themes, a
   table of how the agent lines up (what it does today and the gaps), the owner's ideas from the notes, and what is next. The README
@@ -24,8 +28,9 @@ which is folded in below. Times are US Eastern unless marked UTC.
   their employers, so it should be anonymized before the repository is made public. Open decision 11 was added for the ideas.
   *Where: branch `customer-discovery`.*
 - **Asked: use the new diagram as the stack diagram.** The owner's version 3 is now the project's stack diagram:
-  `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch stays as `docs/stack-diagram-original.png` and the
-  earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg`. `CLAUDE.md` and the README point to the new file.
+  `docs/stack-diagram.png` (cropped from the owner's screenshot). The first sketch was removed by the owner on Dec 8 (commit
+  `98bc90f`) and is no longer used. The earlier redraw is kept as `docs/stack-diagram-v2-redraw.svg` for reference only.
+  `CLAUDE.md` and the README point to the new file.
   - The two red boxes (LLM and LLM Calls Tools) mark a design difference, per the owner, not unfinished work.
   - **Matches the build:** chat through OpenWebUI, the user query, the system prompt with tool instructions, the LLM calling tools,
     a scheduled checker calling Redfin, Zillow and Realtor.com, local news (Farmville Herald, Chamber of Commerce), results appended

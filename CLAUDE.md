@@ -20,5 +20,5 @@ The prompt the running agent uses is separate: `prompts/system_prompt.md`.
 - Python package `fmv/`. Commands: `python -m fmv seed | refresh | brief | daily | ask | chat | serve | status | search`.
 - Schedule: data refresh and a briefing every weekday (GitHub Action `daily-refresh.yml`, and the Claude scheduled task that writes the briefing in the feed).
 - Config: `config.yaml`. Hand-collected listings: `imports/listings/*.csv`. Town GIS layers are saved to `data/gis/` (not committed).
-- The stack diagram: `docs/stack-diagram.png`, the owner's version 3 of 2026-12-09. Earlier versions: `docs/stack-diagram-original.png`
-  (first sketch) and `docs/stack-diagram-v2-redraw.svg` (an earlier redraw).
+- The stack diagram: `docs/stack-diagram.png`, the owner's version 3 of 2026-12-09. Use only this version. An earlier redraw is kept
+  as `docs/stack-diagram-v2-redraw.svg` for reference only; do not build from it.
