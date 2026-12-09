@@ -17,6 +17,16 @@ which is folded in below. Times are US Eastern unless marked UTC.
 ---
 
 ## 2026-12-09
+- **Asked: tweak the Read Me and the GitHub README using three questions** (why it is needed, how the solution is designed, how the
+  project is organized). The owner's Read Me draft (the plain-language overview) was used as the base. The GitHub `README.md` now
+  opens with: (1) why the project exists (the problem, who has it, what is wrong with how they handle it now, from the customer
+  discovery interviews); (2) the stack diagram embedded, a walk through the model, harness, tools and data, and a table of why each
+  piece was chosen over the obvious alternative (noting where a choice was not tested against the alternative); (3) a table with one
+  row for every top-level file and folder. A Trust and limits section and a dated Status section follow, and the existing reference
+  sections (sources, GIS, setup, commands) sit below. Changes made to the draft's wording: the personalization idea is described as
+  planned (the User Database is not built; open decision 5), "timely and accurate advice giver" became "answers with a source and a
+  date" (the agent is not advice), "which you don't have" and "your prompt" were reworded, and the stale "on a branch, not yet
+  merged" status was replaced with the current one. *Where: branch `readme-rewrite`.*
 - **Asked: stop using the earlier version of the diagram.** The owner deleted the first sketch (`docs/stack-diagram-original.png`) on
   Dec 8. The lines in `CLAUDE.md`, the README and this log that still pointed to it were corrected (pull request #4). The owner
   then asked for the earlier redraw (`docs/stack-diagram-v2-redraw.svg`) to be deleted too, so `docs/stack-diagram.png` (version 3)
