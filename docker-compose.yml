@@ -1,5 +1,6 @@
 # Chat UI for the Farmville agent:  docker compose up -d   then open http://localhost:3000
-# Needs a .env file (see .env.example) with ANTHROPIC_API_KEY and FMV_SERVER_KEY (any long random string).
+# Needs a .env file (see .env.example) with FMV_SERVER_KEY (any long random string) and either ANTHROPIC_API_KEY or the
+# FMV_LLM_* lines for a free local Ollama model.
 # First start: run `docker compose run --rm fmv sh -c "python -m fmv seed && python -m fmv refresh"` once to fill ./data.
 services:
   fmv:
@@ -7,6 +8,7 @@ services:
     env_file: .env
     volumes: ["./data:/app/data"]
     ports: ["127.0.0.1:8000:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]   # lets the container reach Ollama running on your computer
   openwebui:
     image: ghcr.io/open-webui/open-webui:main
     ports: ["3000:8080"]

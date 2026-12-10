@@ -20,6 +20,13 @@ def load_config(path: str | None = None) -> dict:
     _load_dotenv(root.parent / ".env")
     cfg = yaml.safe_load(root.read_text())
     cfg["_root"] = str(root.parent)
+    # Model settings can be changed from .env without editing config.yaml, e.g. to use a free local model:
+    #   FMV_LLM_PROVIDER=ollama   FMV_LLM_MODEL=llama3.1   FMV_LLM_BASE_URL=http://localhost:11434/v1
+    llm = cfg.setdefault("llm", {})
+    for key, var in (("provider", "FMV_LLM_PROVIDER"), ("model", "FMV_LLM_MODEL"), ("base_url", "FMV_LLM_BASE_URL"),
+                     ("timeout", "FMV_LLM_TIMEOUT")):
+        if os.environ.get(var):
+            llm[key] = int(os.environ[var]) if key == "timeout" else os.environ[var]
     data_dir = Path(cfg["storage"]["dir"])
     if not data_dir.is_absolute():
         data_dir = root.parent / data_dir

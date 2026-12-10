@@ -54,8 +54,15 @@ def main(argv=None):
         from .agent import MarketAgent
         agent = MarketAgent(cfg)
         show = lambda n, a: print(f"  · {n}({', '.join(f'{k}={v!r}' for k, v in a.items())})", file=sys.stderr)  # noqa: E731
+        from .llm import LLMUnavailable
+
+        def answer(q):
+            try:
+                return agent.ask(q, on_tool=show)
+            except (LLMUnavailable, RuntimeError) as e:       # model missing, server down, or the call failed
+                return f"(no answer: {e})"
         if args.cmd == "ask":
-            print(agent.ask(" ".join(args.question), on_tool=show))
+            print(answer(" ".join(args.question)))
         else:
             print("Farmville Market Agent - type 'exit' to quit.")
             while True:
@@ -66,7 +73,7 @@ def main(argv=None):
                 if q.lower() in ("exit", "quit"):
                     break
                 if q:
-                    print("\nagent> " + agent.ask(q, on_tool=show))
+                    print("\nagent> " + answer(q))
     elif args.cmd == "serve":
         from .server import serve
         serve(cfg, args.host, args.port)

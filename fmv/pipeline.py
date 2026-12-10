@@ -173,16 +173,18 @@ def build_briefing(cfg: dict, days: int | None = None) -> Path:
               "RETRIEVED CONTEXT:\n" + "\n---\n".join(c["text"][:1500] for c in context))
     try:
         body = llm.complete(BRIEF_SYSTEM, prompt, max_tokens=2500)
-    except LLMUnavailable:
-        body = _template_briefing(events, snapshot)
+    except (LLMUnavailable, RuntimeError) as e:       # no key, model server down, or the model call failed: still write the raw summary
+        msg = str(e)
+        reason = "No LLM key configured" if "No credentials" in msg else f"Model call failed: {msg[:200]}"
+        body = _template_briefing(events, snapshot, reason)
     path.write_text(f"# Farmville, VA Market Briefing - {datetime.now():%B %d, %Y}\n\n{body}\n")
     kb.add_document({"url": f"briefing://{path.name}", "title": path.stem, "text": body, "source": "briefing",
                      "tag": "briefing", "published": datetime.now().strftime("%Y-%m-%d")})
     return path
 
 
-def _template_briefing(events, snapshot):
-    lines = ["_(No LLM key configured - raw summary.)_", "", "## Metric snapshot", "",
+def _template_briefing(events, snapshot, reason="No LLM key configured"):
+    lines = [f"_({reason} - raw summary.)_", "", "## Metric snapshot", "",
              "| Source | Geo | Metric | Period | Value |", "|---|---|---|---|---|"]
     lines += [f"| {r['source']} | {r['geo']} | {r['name']} | {r['period']} | {r['value']:,.2f} {r['unit']} |" for r in snapshot]
     lines += ["", "## Recent events", ""]

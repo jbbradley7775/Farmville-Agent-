@@ -1,4 +1,5 @@
 """The conversational agent: an LLM with tools over the vector DB, the metrics DB, and the live web."""
+import inspect
 import json
 from datetime import datetime
 
@@ -87,8 +88,14 @@ class MarketAgent:
 
     # ---------------------------------------------------------------- tools
     def execute(self, name: str, args: dict) -> str:
+        fn = getattr(self, f"t_{name}", None)
+        if fn is None:
+            return f"ERROR: there is no tool called '{name}'. Tools: {', '.join(t['name'] for t in TOOLS)}"
         try:
-            return getattr(self, f"t_{name}")(**args)
+            params = inspect.signature(fn).parameters
+            if not any(p.kind == p.VAR_KEYWORD for p in params.values()):
+                args = {k: v for k, v in args.items() if k in params}      # small models add arguments a tool does not take
+            return fn(**args)
         except Exception as e:  # noqa: BLE001
             return f"ERROR: {e}"
 
@@ -98,7 +105,21 @@ class MarketAgent:
                             "fetched": h["meta"].get("fetched_at"), "text": h["text"][:1800]} for h in hits], indent=1)
 
     def t_metric_history(self, name, geo=None, source=None, limit=24):
-        return json.dumps(self.db.history(name, geo, source, int(limit)), indent=1) or "[]"
+        """Time series for a metric. If the geo or source filter matches nothing (a model guessed 'Farmville, Virginia' for
+        'Farmville, VA'), relax the filters one at a time and say so; if nothing matches, list what exists."""
+        limit = int(limit)
+        tried = set()
+        for g, src in ((geo, source), (geo, None), (None, source), (None, None)):
+            if (g, src) in tried:
+                continue
+            tried.add((g, src))
+            rows = self.db.history(name, g, src, limit)
+            if rows:
+                if (g, src) == (geo, source):
+                    return json.dumps(rows, indent=1)
+                return json.dumps({"note": f"No exact match for geo={geo!r}, source={source!r}; showing every series whose name "
+                                           f"contains {name!r}. Read the geo and source fields of each row.", "rows": rows}, indent=1)
+        return f"No metric series has a name containing {name!r}. Series that exist (source | geo | name | latest | points):\n{self.t_list_metrics()}"
 
     def t_list_metrics(self):
         return "\n".join(f"{s} | {g} | {n} | latest {p} | {c} pts" for s, g, n, p, c in self.db.catalog()) or "(no metrics yet - run refresh)"
