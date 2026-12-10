@@ -16,7 +16,7 @@ class LLM:
         self.provider = c.get("provider", "anthropic")
         self.model = c.get("model")
         self.base_url = c.get("base_url") or ""
-        self.timeout = 180
+        self.timeout = int(c.get("timeout") or (600 if self.provider == "ollama" else 180))   # a local model can be slow
 
     # ------------------------------------------------------------------ helpers
     def available(self) -> bool:
@@ -74,7 +74,13 @@ class LLM:
             body = {"model": self.model, "messages": msgs, "max_tokens": max_tokens}
             if otools:
                 body["tools"] = otools
-            r = requests.post(base + "/chat/completions", headers=headers, json=body, timeout=self.timeout)
+            try:
+                r = requests.post(base + "/chat/completions", headers=headers, json=body, timeout=self.timeout)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                hint = " Is Ollama running? Start the Ollama app, or run: ollama serve" if self.provider == "ollama" else ""
+                raise LLMUnavailable(f"Cannot reach the model server at {base} ({type(e).__name__}).{hint}") from None
+            if r.status_code == 404 and self.provider == "ollama":
+                raise LLMUnavailable(f"Ollama does not have the model '{self.model}'. Download it with: ollama pull {self.model}")
             if r.status_code >= 400:
                 raise RuntimeError(f"LLM API {r.status_code}: {r.text[:500]}")
             m = r.json()["choices"][0]["message"]

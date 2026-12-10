@@ -90,7 +90,7 @@ A research assistant for Farmville real estate (Town of Farmville, ZIP 23901, Pr
 As of 2026-12-09. Everything below is on `main`.
 - **Working:** the weekday data pull on GitHub, the town's parcel data with exact map questions and a searchable parcel library, and a weekday briefing written by a Claude session.
 - **Partly working:** the Action's own briefing is the raw-data version, because no Anthropic key is set (the owner chose to keep it out for now). In the first run on the new code, 7 sources failed. Three were fixed and confirmed on GitHub on Dec 9 (the Realtor.com research files, the FRED mortgage rate and one town PDF). Three still fail: Census needs a free key, and the Redfin and Realtor.com pages are blocked on GitHub's machines.
-- **Built, not run end to end:** the chat window and its Docker setup.
+- **Built, not run end to end:** the chat window and its Docker setup. The chat endpoint behind it was tested with a real local model on Dec 10.
 - **Planned:** the User Database and the news Web Scrapers from the diagram, and five more customer interviews.
 
 The full list is in the "Still open" and "Open decisions" sections of [`CHANGELOG.md`](CHANGELOG.md).
@@ -171,6 +171,34 @@ Try asking it:
 - "Show the Realtor.com median list price for 23901 over the last 12 months as a table."
 - "Which vacant commercial lots over 5 acres are close to downtown with sewer?"
 
+## Run it free on your own computer (Ollama)
+
+Ollama runs an AI model on your own computer, so there is no usage cost and no API key. You need a Mac, Windows or Linux computer (an iPad cannot run it) with 8 GB of memory or more. The chat only works while Ollama is running on that computer. The GitHub Action does not use it, so the Action's briefing stays the raw-data version.
+
+1. Install Ollama from <https://ollama.com/download> and start it.
+2. Download a model: `ollama pull llama3.1` (about 5 GB).
+3. Get this project (on GitHub: Code, then Download ZIP) and, in its folder:
+
+```bash
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env      # then open .env and remove the # in front of the three FMV_LLM_ lines
+python -m fmv seed && python -m fmv refresh
+python -m fmv chat
+```
+
+For the OpenWebUI chat window, follow [Chat window](#chat-window-openwebui) and set `FMV_LLM_BASE_URL=http://host.docker.internal:11434/v1` in `.env`. If Ollama is not running or the model is not downloaded, the agent says so in plain words.
+
+**What testing showed (Dec 10, on a 4-core computer with no graphics card, so slower than a typical laptop):**
+
+| Model | Speed per question | Result |
+|---|---|---|
+| `llama3.1` (8B) | 30 to 60 seconds | Answered the price question and two map questions correctly, citing the source. **But when the data had nothing (a rent question) it made up a figure and a source.** |
+| `qwen3:8b` | over 10 minutes | Too slow on that computer to be usable |
+| `gpt-oss:20b` | not tested | Did not fit in that computer's memory |
+
+Small local models can invent figures when the data is missing. Trust a number only if the answer shows a lookup (the chat prints each one) and cites a source. Computers with Apple Silicon or a graphics card run these models much faster.
+
 ## Commands
 
 | Command | What it does |
@@ -185,7 +213,7 @@ Try asking it:
 
 ## Swapping models and databases (`config.yaml`)
 
-- **LLM:** `anthropic` (default `claude-sonnet-5-5`), `openai`, or `ollama` (local and free; set `model: llama3.1`). Any OpenAI-compatible server works through `base_url` (vLLM, LM Studio, Groq, Together).
+- **LLM:** `anthropic` (default `claude-sonnet-5-5`), `openai`, or `ollama` (local and free; set `model: llama3.1`). Any OpenAI-compatible server works through `base_url` (vLLM, LM Studio, Groq, Together). You can also switch from `.env` without editing `config.yaml`: `FMV_LLM_PROVIDER`, `FMV_LLM_MODEL`, `FMV_LLM_BASE_URL` and `FMV_LLM_TIMEOUT`.
 - **Embeddings:** `sentence-transformers` (local, default), `openai`, `voyage`, `ollama`, or `hash` (zero dependencies, for testing).
 - **Vector DB:** `chroma` (persistent, default) or `local` (numpy file store). Both sit behind one interface in `fmv/store.py`, so adding pgvector, Qdrant or Pinecone means writing one class.
 

@@ -16,6 +16,29 @@ which is folded in below. Times are US Eastern unless marked UTC.
 
 ---
 
+## 2026-12-10
+- **Decision (owner): run a free local model with Ollama on the owner's computer** (open decision 6, option b). The owner first
+  supplied an Ollama cloud key. It is valid, but the account has no usage credits: every answer request returned "402: Add usage
+  credits or subscribe", so it was not used, never stored in the repo or in GitHub, and the temporary copy in the test session was
+  deleted. It was pasted into a chat, so it should be deleted or replaced on ollama.com. *Where: this entry.*
+- **Added so a local model works well:**
+  - `FMV_LLM_PROVIDER`, `FMV_LLM_MODEL`, `FMV_LLM_BASE_URL` and `FMV_LLM_TIMEOUT` in `.env` switch the model without editing
+    `config.yaml`; a local model gets a 10-minute timeout.
+  - Plain messages when the model server is not running or the model is not downloaded, in the chat, `ask` and `chat`.
+  - If the model call fails for any reason, the briefing falls back to the raw-data summary and shows the reason, instead of failing.
+  - `metric_history` relaxes a geo or source filter that matches nothing (a model wrote "Farmville, Virginia" for "Farmville, VA") and
+    says so; when nothing matches it lists the series that exist. Tools ignore arguments they do not take, and an unknown tool name
+    gets a clear error.
+  - Docker compose can reach Ollama running on the host. A README section explains the setup.
+- **Tested with a real local server** (Ollama 0.40.21, 4 CPU cores, no graphics card), through the agent's real tools:
+  - `llama3.1` (8B): the September 2026 median sale price question was correct with its source (56 s); a map question (vacant B3
+    parcels over 10 acres) was correct (31 s); the chat endpoint that OpenWebUI uses answered a count correctly (61 s). **When the data
+    had nothing (average rent), it invented a figure and a source.** In an earlier run without the starter data it also invented a
+    sale price.
+  - `qwen3:8b`: over 10 minutes per question, too slow on that computer. `gpt-oss:20b` did not fit in memory, so it is untested.
+  - A faster computer (Apple Silicon or a graphics card) will be much quicker; accuracy was not tested on one.
+  *Where: branch `ollama-local`.*
+
 ## 2026-12-09
 - **Decision (owner): keep the Anthropic key out for now.** Without it, the Action's briefing stays the raw-data version, there is
   no model behind `python -m fmv chat`, `ask` or the OpenWebUI chat window (a local model through Ollama would be the alternative, open
@@ -245,7 +268,7 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
 5. **A memory of each user** (the areas and property types they follow, to personalize answers). Options: (a) none: OpenWebUI already
    keeps each user's chat history; (b) a small profile the user can see and clear (recommended if you want personalization);
    (c) the agent learns silently from history (privacy risk, not recommended). Where it is stored is part of the decision.
-6. **The language model.** The presentation hoped for a locally hosted model to keep costs low. Options: (a) the Anthropic API (works
+6. **The language model.** *Decided Dec 10 (owner): option (b), a free local model through Ollama.* The presentation hoped for a locally hosted model to keep costs low. Options: (a) the Anthropic API (works
    today; about $1 to $3 a month by an unmeasured estimate); (b) a free local model through Ollama (no usage cost, but the computer
    must stay on, it is weaker at using tools, and it is untested here); (c) both: local for chat, Claude for briefings.
 7. **More than Farmville.** The idea of carrying the system to other towns. Options: (a) stay Farmville-only for now (recommended);
@@ -261,3 +284,7 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
     Options: (a) keep them as ideas until the five more interviews are done (recommended); (b) prototype the development map from
     the Town GIS layers already loaded (parcels, zoning, vacancy, utilities, districts), the closest to what exists; (c) go for the
     multi-market versions, which depend on open decision 7 and on data not yet collected.
+12. **Invented numbers from small local models.** In testing, `llama3.1` made up a rent figure and a source when the data had nothing.
+    Options: (a) a check that compares the dollar figures in each answer with the figures the lookups returned and adds a visible
+    warning when one is missing (recommended; it never blocks an answer, and a rounded figure such as "$275K" would pass); (b) use a
+    stronger model, such as Claude, for anything where trust matters; (c) accept it and rely on the prompt's "never invent numbers" rule.
