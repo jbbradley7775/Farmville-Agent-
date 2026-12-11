@@ -21,7 +21,9 @@ Data is kept in `markets/richmond/data/` (not committed). A GitHub Action, `.git
 |---|---|---|
 | Richmond BizSense (news feed) | commercial deals, development, business news | working (robots.txt allows) |
 | City of Richmond: planning commission, planning news, economic development, press releases | zoning cases, agendas, announcements | working |
-| Henrico planning and news pages; Chesterfield news | same, for the counties | working |
+| Henrico planning page and news feed; Chesterfield and Hanover news pages; Henrico Citizen front page; PlanRVA | county announcements and regional planning | working |
+| Virginia Mercury, Cardinal News (feeds) | statewide news: data centers, housing policy, Richmond stories | working |
+| WRIC, WTVR, NBC12 (feeds) | local TV news; general, so mostly off-topic | working |
 | Zillow Home Value Index (metro + 4 jurisdictions) | home values, monthly | working |
 | Realtor.com research (metro + 4 jurisdictions) | asking price, active listings, days on market, price cuts | working |
 | FRED | 30-yr and 15-yr mortgage rates; FHFA house price index for the metro | working |

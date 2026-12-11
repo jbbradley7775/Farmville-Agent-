@@ -34,6 +34,11 @@ which is folded in below. Times are US Eastern unless marked UTC.
     chunks; the briefing came out as the raw summary (no model key) with all four jurisdictions; search and the metric tool returned
     Richmond data. Not yet run: a model-written briefing and the chat (no key here), and the GitHub Action (it cannot be started
     until the workflow is on `main`).
+  - Later on 2026-12-11 (owner: add more Richmond real estate news sites): checked about 30 more addresses and added the ones whose
+    robots.txt allows automated readers: Henrico news feed, Virginia Mercury, Cardinal News, WRIC, WTVR, NBC12 (feeds), Hanover
+    news, Henrico Citizen front page and PlanRVA (pages). Test refresh: 147 new documents from the feeds, 0 source errors. No feed
+    was found for Richmond Free Press (404), Richmond Magazine, Henrico Citizen or Chesterfield Observer (site unreachable), and
+    Virginia Business's robots.txt disallows it, so those are left out.
   - **Not covered, on purpose:** the Richmond Times-Dispatch (richmond.com answers automated requests with HTTP 429; project rule 6 says
     never get around a block), Redfin and Realtor.com pages, the Greater Richmond Partnership site (blocked), CoStar, LoopNet, Crexi
     (rule 6). Google News feeds are not used for Richmond because Google's robots.txt disallows them (the Farmville agent still uses them).

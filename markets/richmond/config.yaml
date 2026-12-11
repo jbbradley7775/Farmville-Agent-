@@ -45,6 +45,12 @@ sources:
   #      Richmond Times-Dispatch (richmond.com) answers automated requests with HTTP 429 (blocked), so it is NOT fetched; see CHANGELOG open decision 13.
   rss:
     - {url: "https://richmondbizsense.com/feed/", tag: news_bizsense}
+    - {url: "https://www.henrico.us/news/feed/", tag: henrico_news}
+    - {url: "https://www.virginiamercury.com/feed/", tag: news_state}      # statewide; Richmond, data centers, housing policy
+    - {url: "https://cardinalnews.org/feed/", tag: news_state}             # statewide; data centers, development
+    - {url: "https://www.wric.com/feed/", tag: news_tv}                    # local TV news; general, so noisy
+    - {url: "https://www.wtvr.com/news/local-news.rss", tag: news_tv}
+    - {url: "https://www.nbc12.com/arc/outboundfeeds/rss/?outputType=xml", tag: news_tv}
   # ---- Government pages (public, robots.txt allows): planning, zoning cases, economic development, announcements
   pages:
     - {url: "https://www.rva.gov/planning-development-review/planning-commission", tag: city_planning}
@@ -54,6 +60,9 @@ sources:
     - {url: "https://www.henrico.us/planning/", tag: henrico_planning}
     - {url: "https://www.henrico.us/news/", tag: henrico_news}
     - {url: "https://www.chesterfield.gov/CivicAlerts.aspx", tag: chesterfield_news}
+    - {url: "https://www.hanovercounty.gov/CivicAlerts.aspx", tag: hanover_news}
+    - {url: "https://www.henricocitizen.com/", tag: news_henrico_citizen}   # no feed; front page only
+    - {url: "https://www.richmondregional.org/", tag: regional_planning}    # PlanRVA, the regional planning district
   pdfs: []
   arcgis_experiences: []
   # ---- Free structured datasets (time series -> metrics DB -> change detection)
