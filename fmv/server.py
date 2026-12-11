@@ -142,7 +142,7 @@ def serve(cfg: dict, host: str = "127.0.0.1", port: int = 8000):
     worker = Worker(cfg)
     worker.start()
     srv = ThreadingHTTPServer((host, port), make_handler(worker, key))
-    print(f"Farmville agent chat endpoint on http://{host}:{port}/v1  (model id: {MODEL_ID}; key required: {bool(key)})")
+    print(f"{cfg['market'].get('short_name', 'Farmville')} agent chat endpoint on http://{host}:{port}/v1  (model id: {MODEL_ID}; key required: {bool(key)})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

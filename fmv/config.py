@@ -18,6 +18,7 @@ def _load_dotenv(path: Path) -> None:
 def load_config(path: str | None = None) -> dict:
     root = Path(path or os.environ.get("FMV_CONFIG", "config.yaml")).resolve()
     _load_dotenv(root.parent / ".env")
+    _load_dotenv(Path.cwd() / ".env")      # a market folder (markets/<name>/) can share the repo-root .env
     cfg = yaml.safe_load(root.read_text())
     cfg["_root"] = str(root.parent)
     # Model settings can be changed from .env without editing config.yaml, e.g. to use a free local model:

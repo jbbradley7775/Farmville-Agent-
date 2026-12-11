@@ -1,0 +1,80 @@
+# Richmond, VA commercial + residential market-intelligence agent configuration.
+# Run with:  FMV_CONFIG=markets/richmond/config.yaml python -m fmv daily        (data goes to markets/richmond/data, not committed)
+market:
+  name: "Richmond, VA metro"
+  short_name: "Richmond"
+  brief_blurb: "the Richmond, Virginia region: the City of Richmond, Henrico, Chesterfield and Hanover counties (the Richmond MSA, CBSA 40060)"
+  brief_query: "Richmond Virginia real estate market commercial development industrial apartments office retail news"
+  listing_area: "Richmond region"
+  metro_cbsa: "40060"                  # Richmond, VA metropolitan area (Realtor.com cbsa_code)
+  metro_name: "Richmond, VA"
+  zillow_metro: "Richmond, VA"         # exact RegionName in Zillow's metro file
+  counties:                            # FIPS = state 51 + county; Richmond and the other independent cities count as counties
+    - {fips: "51760", name: "Richmond city, VA"}
+    - {fips: "51087", name: "Henrico County, VA"}
+    - {fips: "51041", name: "Chesterfield County, VA"}
+    - {fips: "51085", name: "Hanover County, VA"}
+
+storage:
+  dir: ./data                          # resolved next to this file: markets/richmond/data
+  vector_backend: chroma               # chroma | local
+embeddings:
+  provider: sentence-transformers
+  model: all-MiniLM-L6-v2
+llm:
+  provider: anthropic                  # anthropic | openai | ollama (free local). Same choices as Farmville; see the README.
+  model: claude-sonnet-5-5
+  base_url: ""
+
+gis:                                   # no Richmond parcel layers yet: the gis_query tool has nothing to search (see CHANGELOG open decision 14)
+  download_layers: []
+  embed_parcels: false
+
+alerts:
+  pct_change_threshold: 5.0
+  webhook_url: ""
+
+http:
+  user_agent: "FarmvilleMarketAgent/1.0 (research use)"
+  contact_url: "https://github.com/jbbradley7775/Farmville-Agent-"
+  timeout: 40
+
+sources:
+  listing_dir: imports/listings        # hand-collected Richmond listings (CSV), same columns as the Farmville template
+  # ---- News feeds that allow automated readers. Richmond BizSense is the main commercial source.
+  #      Richmond Times-Dispatch (richmond.com) answers automated requests with HTTP 429 (blocked), so it is NOT fetched; see CHANGELOG open decision 13.
+  rss:
+    - {url: "https://richmondbizsense.com/feed/", tag: news_bizsense}
+  # ---- Government pages (public, robots.txt allows): planning, zoning cases, economic development, announcements
+  pages:
+    - {url: "https://www.rva.gov/planning-development-review/planning-commission", tag: city_planning}
+    - {url: "https://www.rva.gov/planning-development-review/news", tag: city_planning}
+    - {url: "https://www.rva.gov/economic-development", tag: city_econ_dev}
+    - {url: "https://www.rva.gov/press-releases-and-announcements", tag: city_news}
+    - {url: "https://www.henrico.us/planning/", tag: henrico_planning}
+    - {url: "https://www.henrico.us/news/", tag: henrico_news}
+    - {url: "https://www.chesterfield.gov/CivicAlerts.aspx", tag: chesterfield_news}
+  pdfs: []
+  arcgis_experiences: []
+  # ---- Free structured datasets (time series -> metrics DB -> change detection)
+  datasets:
+    realtor_metro: true          # Realtor.com research CSV, Richmond MSA (listing price, inventory, days on market, price cuts)
+    realtor_county: true         # same, for the four counties listed above (a 105 MB file, read once)
+    zillow_zhvi_metro: true      # Zillow Home Value Index, Richmond MSA
+    zillow_zhvi_county: true     # Zillow Home Value Index, the four counties
+    fred_mortgage: true          # 30-yr fixed mortgage rate
+    fred_series: ["MORTGAGE15US", "ATNHPIUS40060Q"]    # 15-yr rate; FHFA all-transactions house price index, Richmond MSA
+    census_acs: false            # needs a free CENSUS_API_KEY and a ZCTA list; off until the owner gets a key
+    listing_csv: true
+    realtor_zip: false
+    zillow_zhvi_zip: false
+    redfin_city_tracker: false
+
+  hasdata:                       # optional paid API (HASDATA_API_KEY); unused unless the key is set
+    news_queries:
+      - "Richmond Virginia commercial real estate"
+      - "Richmond Times-Dispatch real estate development"
+      - "Henrico County development"
+    news_window: "qdr:w"
+    redfin_listing_zips: []
+    scrape_fallback: false

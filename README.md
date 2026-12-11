@@ -58,6 +58,7 @@ A research assistant for Farmville real estate (Town of Farmville, ZIP 23901, Pr
 |---|---|
 | `README.md` | This file. |
 | `CHANGELOG.md` | Every change the owner asked for, with dates, where each lives, the open decisions and what is still open. |
+| `markets/richmond/` | A second agent for Richmond, VA (commercial and residential): its own settings, prompt, starter notes and listings, using the same code. See its README. |
 | `CLAUDE.md` | Rules for the AI that builds the project: stop and ask on design decisions, safety, sources, quality. |
 | `config.yaml` | Settings: the market (name, ZIP, county), model, embeddings, vector store, alert thresholds, GIS layers and every source. |
 | `requirements.txt` | The Python packages needed. |

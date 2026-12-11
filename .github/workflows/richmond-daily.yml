@@ -1,0 +1,34 @@
+name: Richmond market - daily refresh
+
+on:
+  schedule:
+    - cron: "47 11 * * 1-5"     # 6:47 AM Eastern (EST), weekdays, 30 minutes after the Farmville run
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      FMV_CONFIG: markets/richmond/config.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Restore knowledge base
+        uses: actions/cache@v4
+        with:
+          path: markets/richmond/data
+          key: fmv-richmond-data-${{ github.run_id }}
+          restore-keys: fmv-richmond-data-
+      - run: pip install -r requirements.txt
+      - name: Seed on first run
+        run: test -f markets/richmond/data/market.db || python -m fmv seed
+      - name: Refresh, brief, alert
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HASDATA_API_KEY: ${{ secrets.HASDATA_API_KEY }}
+        run: python -m fmv daily
+      - uses: actions/upload-artifact@v4
+        with:
+          name: richmond-briefing
+          path: markets/richmond/data/briefings/

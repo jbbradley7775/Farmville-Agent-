@@ -16,6 +16,30 @@ which is folded in below. Times are US Eastern unless marked UTC.
 
 ---
 
+## 2026-12-11
+- **Asked (owner): make a Richmond, VA commercial and residential agent by duplicating this system, using Richmond BizSense, the
+    Richmond Times-Dispatch and similar sources.** Built on the branch `richmond-agent` (based on `ollama-local`). Not merged and
+    no pull request opened; the owner has not asked for one. No new GitHub repository was created, because this session may only
+    work in this repo; the Richmond agent lives in its own folder, `markets/richmond/`, and can be split out later.
+  - Same code, new market: `markets/richmond/config.yaml`, `prompts/system_prompt.md`, `seed/`, `imports/listings/`, `README.md`.
+    Run with `FMV_CONFIG=markets/richmond/config.yaml python -m fmv daily`. Data goes to `markets/richmond/data/` (not committed).
+  - Small code changes so one agent can cover several places (Farmville behaves exactly as before; its job list was checked):
+    Realtor.com research at metro level and for a list of counties (read in one pass); Zillow home values at metro and county level;
+    extra FRED series; names in briefings, the chat server and listings come from `market.short_name` and related settings; `.env`
+    is also read from the folder you run in; the briefing snapshot takes the latest two points of each series for a many-place market.
+  - Sources that work (checked 2026-12-11, robots.txt allows): Richmond BizSense feed; City of Richmond planning commission, planning
+    news, economic development and press pages; Henrico planning and news pages; Chesterfield news. Data: Zillow and Realtor.com for the
+    metro and for Richmond city, Henrico, Chesterfield and Hanover; FRED 30-yr and 15-yr mortgage rates and the FHFA house price index for the metro.
+  - **Real run (in a scratch copy, hash embeddings, no model key):** 17 new documents, 6,117 metric points, 0 source errors, 435 vector
+    chunks; the briefing came out as the raw summary (no model key) with all four jurisdictions; search and the metric tool returned
+    Richmond data. Not yet run: a model-written briefing and the chat (no key here), and the GitHub Action (it cannot be started
+    until the workflow is on `main`).
+  - **Not covered, on purpose:** the Richmond Times-Dispatch (richmond.com answers automated requests with HTTP 429; project rule 6 says
+    never get around a block), Redfin and Realtor.com pages, the Greater Richmond Partnership site (blocked), CoStar, LoopNet, Crexi
+    (rule 6). Google News feeds are not used for Richmond because Google's robots.txt disallows them (the Farmville agent still uses them).
+  - Added `.github/workflows/richmond-daily.yml` (weekdays about 6:47 AM Eastern, separate cache and briefing artifact).
+  - Added open decisions 13 and 14 below. Nothing was built for them.
+
 ## 2026-12-10
 - **Decision (owner): run a free local model with Ollama on the owner's computer** (open decision 6, option b). The owner first
   supplied an Ollama cloud key. It is valid, but the account has no usage credits: every answer request returned "402: Add usage
@@ -288,3 +312,12 @@ _Deferred by the owner on 2026-12-08: these will be decided at a later date. Not
     Options: (a) a check that compares the dollar figures in each answer with the figures the lookups returned and adds a visible
     warning when one is missing (recommended; it never blocks an answer, and a rounded figure such as "$275K" would pass); (b) use a
     stronger model, such as Claude, for anything where trust matters; (c) accept it and rely on the prompt's "never invent numbers" rule.
+13. **Richmond Times-Dispatch coverage.** The site blocks automated readers (HTTP 429). Options: (a) leave it out and add stories by hand:
+    paste them into a chat or the listings folder; no effort, nothing automated, no risk (recommended for now); (b) ask the Times-Dispatch
+    for a feed or a data license, or use their paid digital subscription's email alerts forwarded to the agent; effort and cost depend on
+    them; (c) use the paid HasData Google News search the system already supports, headlines only; small cost and a monthly fee, and it
+    reads Google's results rather than their site.
+14. **Richmond maps and parcels.** The agent has no parcel or zoning layers for Richmond, so the `gis_query` tool is empty there. Options:
+    (a) find the City of Richmond, Henrico and Chesterfield open-data parcel layers and build the same kind of parcel search; a few days
+    of work and the data must be checked first (recommended once the owner picks which jurisdiction matters most); (b) start with the
+    City of Richmond only; about a day or two, and it covers the least ground; (c) skip maps and rely on news, market data and listings.

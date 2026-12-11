@@ -64,7 +64,7 @@ def main(argv=None):
         if args.cmd == "ask":
             print(answer(" ".join(args.question)))
         else:
-            print("Farmville Market Agent - type 'exit' to quit.")
+            print(f"{cfg['market'].get('short_name', 'Farmville')} Market Agent - type 'exit' to quit.")
             while True:
                 try:
                     q = input("\nyou> ").strip()

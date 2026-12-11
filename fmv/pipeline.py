@@ -27,10 +27,18 @@ def _jobs(cfg, http, llm):
         yield "realtor.com research (zip)", lambda: S.fetch_realtor(http, cfg, "zip")
     if ds.get("realtor_county"):
         yield "realtor.com research (county)", lambda: S.fetch_realtor(http, cfg, "county")
+    if ds.get("realtor_metro"):
+        yield "realtor.com research (metro)", lambda: S.fetch_realtor(http, cfg, "metro")
     if ds.get("zillow_zhvi_zip"):
         yield "zillow zhvi", lambda: S.fetch_zillow_zhvi(http, cfg)
+    if ds.get("zillow_zhvi_metro"):
+        yield "zillow zhvi (metro)", lambda: S.fetch_zillow_zhvi(http, cfg, "metro")
+    if ds.get("zillow_zhvi_county"):
+        yield "zillow zhvi (county)", lambda: S.fetch_zillow_zhvi(http, cfg, "county")
     if ds.get("fred_mortgage"):
         yield "fred mortgage30", lambda: S.fetch_fred(http, cfg)
+    for sid in ds.get("fred_series", []):      # extra FRED series, e.g. 15-yr rate, a metro house-price index
+        yield f"fred {sid}", lambda sid=sid: S.fetch_fred(http, cfg, sid)
     if ds.get("listing_csv"):
         yield "listing imports (csv)", lambda: S.fetch_listing_csv(cfg)
     if ds.get("census_acs"):
@@ -128,10 +136,21 @@ def refresh(cfg: dict, only: str | None = None, verbose: bool = True) -> dict:
 
 
 # --------------------------------------------------------------------------- briefing
+_BRIEF_RULES = ("Write tight, factual briefings for a CRE professional. Cite the source and period for every number. "
+                "Point out conflicting figures between sources instead of averaging them. Never invent numbers.")
 BRIEF_SYSTEM = ("You are a commercial and residential real-estate market analyst covering Farmville, Virginia "
-                "(Town of Farmville, ZIP 23901, Prince Edward County). Write tight, factual briefings for a CRE professional. "
-                "Cite the source and period for every number. Point out conflicting figures between sources instead of "
-                "averaging them. Never invent numbers.")
+                "(Town of Farmville, ZIP 23901, Prince Edward County). " + _BRIEF_RULES)
+
+
+def _market_names(cfg: dict):
+    """(short name, system prompt, search query) for briefings. Farmville defaults keep the original wording; another market
+    sets market.short_name, market.brief_blurb and market.brief_query in its config."""
+    m = cfg["market"]
+    short = m.get("short_name", "Farmville")
+    if "brief_blurb" not in m:
+        return short, BRIEF_SYSTEM, "Farmville Virginia housing market trend development rezoning data center news"
+    return (short, f"You are a commercial and residential real-estate market analyst covering {m['brief_blurb']}. " + _BRIEF_RULES,
+            m.get("brief_query", f"{short} housing market commercial development news"))
 
 
 def _days_since_last_briefing(out_dir: Path) -> int:
@@ -158,13 +177,19 @@ def build_briefing(cfg: dict, days: int | None = None) -> Path:
     key = ["median_sale_price", "median_listing_price", "median_days_on_market", "active_listing_count",
            "home_value_index", "sale_to_list", "homes_sold", "mortgage30us", "price_reduced_count"]
     snapshot = []
-    for k in key:
-        rows = db.history(k, limit=6)
-        snapshot += rows
-    context = kb.search("Farmville Virginia housing market trend development rezoning data center news", k=10)
+    if "brief_blurb" in cfg["market"]:      # many places and series: the latest two points of each series, not an alphabetical slice
+        for source, geo, name in db.series_keys():
+            if name in key:
+                for period, value, unit in db.latest_two(source, geo, name):
+                    snapshot.append({"source": source, "geo": geo, "name": name, "period": period, "value": value, "unit": unit})
+    else:
+        for k in key:
+            snapshot += db.history(k, limit=6)
+    short, brief_system, brief_query = _market_names(cfg)
+    context = kb.search(brief_query, k=10)
     path = out_dir / f"briefing-{datetime.now():%Y-%m-%d}.md"
     llm = LLM(cfg)
-    prompt = (f"Write the Farmville market briefing for {datetime.now():%B %d, %Y}, covering the last {days} day(s). Sections: "
+    prompt = (f"Write the {short} market briefing for {datetime.now():%B %d, %Y}, covering the last {days} day(s). Sections: "
               "1) Headline takeaways (3-5 bullets) 2) Residential market metrics with direction of change "
               "3) Commercial / development pipeline & local news 4) Rates & macro 5) What changed since last run "
               "6) Watch list. Keep it under 700 words.\n\n"
@@ -172,12 +197,12 @@ def build_briefing(cfg: dict, days: int | None = None) -> Path:
               f"METRIC SNAPSHOT:\n{json.dumps(snapshot, indent=1)}\n\n"
               "RETRIEVED CONTEXT:\n" + "\n---\n".join(c["text"][:1500] for c in context))
     try:
-        body = llm.complete(BRIEF_SYSTEM, prompt, max_tokens=2500)
+        body = llm.complete(brief_system, prompt, max_tokens=2500)
     except (LLMUnavailable, RuntimeError) as e:       # no key, model server down, or the model call failed: still write the raw summary
         msg = str(e)
         reason = "No LLM key configured" if "No credentials" in msg else f"Model call failed: {msg[:200]}"
         body = _template_briefing(events, snapshot, reason)
-    path.write_text(f"# Farmville, VA Market Briefing - {datetime.now():%B %d, %Y}\n\n{body}\n")
+    path.write_text(f"# {cfg['market'].get('name', 'Farmville, VA')} Market Briefing - {datetime.now():%B %d, %Y}\n\n{body}\n")
     kb.add_document({"url": f"briefing://{path.name}", "title": path.stem, "text": body, "source": "briefing",
                      "tag": "briefing", "published": datetime.now().strftime("%Y-%m-%d")})
     return path
@@ -196,7 +221,7 @@ def send_alert(cfg: dict, stats: dict):
     url = cfg["alerts"].get("webhook_url")
     if not url or not (stats.get("moves") or stats.get("docs_changed")):
         return
-    txt = "*Farmville market agent*: " + "; ".join(
+    txt = f"*{cfg['market'].get('short_name', 'Farmville')} market agent*: " + "; ".join(
         f"{m['name']} {m['pct']:+.1f}{m['label']} ({m['source']})" for m in stats["moves"][:8])
     if stats.get("docs_changed"):
         txt += f" | {stats['docs_changed']} watched pages changed"

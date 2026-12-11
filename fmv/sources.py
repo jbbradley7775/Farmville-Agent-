@@ -236,6 +236,7 @@ def fetch_listing_csv(cfg: dict):
     from pathlib import Path
     folder = Path(cfg["_root"]) / cfg.get("sources", {}).get("listing_dir", "imports/listings")
     docs, per_acre, counts = [], {}, {}
+    area = cfg["market"].get("listing_area", "Farmville area")
     for f in sorted(folder.glob("*.csv")):
         if f.name.startswith("_"):
             continue
@@ -245,7 +246,7 @@ def fetch_listing_csv(cfg: dict):
                 if not addr:
                     continue
                 src = (row.get("source") or f.stem).strip()
-                bits = [f"Listing at {addr}, Farmville area, from {src}."]
+                bits = [f"Listing at {addr}, {area}, from {src}."]
                 for label, key in (("Type", "property_type"), ("Acres", "acres"), ("Square feet", "sqft"),
                                    ("Asking price", "asking_price"), ("Zoning", "zoning"), ("Listed", "listed_date"), ("Notes", "notes")):
                     if (row.get(key) or "").strip():
@@ -261,11 +262,11 @@ def fetch_listing_csv(cfg: dict):
                 except (KeyError, ValueError):
                     pass
     period = datetime.now().strftime("%Y-%m")
-    metrics = [{"source": f"listings:{s_}", "geo": "Farmville area", "name": "imported_listing_count", "period": period,
+    metrics = [{"source": f"listings:{s_}", "geo": area, "name": "imported_listing_count", "period": period,
                 "value": n, "unit": "count"} for s_, n in counts.items()]
     for s_, vals in per_acre.items():
         vals.sort()
-        metrics.append({"source": f"listings:{s_}", "geo": "Farmville area", "name": "median_asking_price_per_acre",
+        metrics.append({"source": f"listings:{s_}", "geo": area, "name": "median_asking_price_per_acre",
                         "period": period, "value": vals[len(vals) // 2], "unit": "usd"})
     return docs, metrics
 
@@ -352,17 +353,25 @@ RDC_FIELDS = {"median_listing_price": "usd", "active_listing_count": "count", "m
               "median_listing_price_per_square_foot": "usd", "total_listing_count": "count", "pending_ratio": "ratio"}
 
 
-def fetch_realtor(http: Http, cfg: dict, level: str):
+def _realtor_geos(cfg: dict, level: str):
+    """(url, csv key, {id: label}) for one Realtor.com level. Farmville uses one zip/county; a multi-county market lists
+    market.counties = [{fips, name}] and a metro uses market.metro_cbsa / metro_name."""
     m = cfg["market"]
+    base = "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_"
     if level == "zip":
-        url = "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_Zip_History.csv"
-        key, want, geo = "postal_code", m["zip"], m["zip"]
-    else:
-        url = "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_County_History.csv"
-        key, want, geo = "county_fips", m["county_fips"], m["county_name"]
+        return base + "Zip_History.csv", "postal_code", {m["zip"]: m["zip"]}
+    if level == "metro":
+        return base + "Metro_History.csv", "cbsa_code", {m["metro_cbsa"]: m.get("metro_name", m["metro_cbsa"])}
+    geos = {c["fips"]: c["name"] for c in m["counties"]} if m.get("counties") else {m["county_fips"]: m["county_name"]}
+    return base + "County_History.csv", "county_fips", geos
+
+
+def fetch_realtor(http: Http, cfg: dict, level: str):
+    url, key, geos = _realtor_geos(cfg, level)
     metrics = []
     for row in _stream_csv(http, url):
-        if (row.get(key) or "").strip().zfill(5) != want:
+        geo = geos.get((row.get(key) or "").strip().zfill(5 if key == "county_fips" else 0))
+        if not geo:
             continue
         ym = (row.get("month_date_yyyymm") or "").strip()
         if len(ym) != 6:
@@ -374,14 +383,30 @@ def fetch_realtor(http: Http, cfg: dict, level: str):
     return [], metrics
 
 
-def fetch_zillow_zhvi(http: Http, cfg: dict):
-    url = "https://files.zillowstatic.com/research/public_csvs/zhvi/Zip_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"
-    for row in _stream_csv(http, url):
-        if row.get("RegionName") == cfg["market"]["zip"]:
-            dates = sorted(k for k in row if re.match(r"\d{4}-\d{2}-\d{2}", k))[-36:]
-            return [], [{"source": "zillow_zhvi", "geo": cfg["market"]["zip"], "name": "home_value_index",
-                         "period": d[:7], "value": row[d], "unit": "usd"} for d in dates if row[d]]
-    return [], []
+def fetch_zillow_zhvi(http: Http, cfg: dict, level: str = "zip"):
+    """Zillow Home Value Index. level zip (default, Farmville), metro (market.zillow_metro, e.g. "Richmond, VA") or
+    county (market.counties, matched on FIPS)."""
+    m = cfg["market"]
+    tail = "_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"
+    name = {"zip": "Zip", "metro": "Metro", "county": "County"}[level]
+    if level == "zip":
+        match = lambda r: {m["zip"]: m["zip"]}.get(r.get("RegionName"))
+    elif level == "metro":
+        match = lambda r: {m["zillow_metro"]: m["zillow_metro"]}.get(r.get("RegionName"))
+    else:
+        fips = {c["fips"]: c["name"] for c in m.get("counties", [])}
+        match = lambda r: fips.get((r.get("StateCodeFIPS", "") + r.get("MunicipalCodeFIPS", "")).strip())
+    metrics = []
+    for row in _stream_csv(http, "https://files.zillowstatic.com/research/public_csvs/zhvi/" + name + tail):
+        geo = match(row)
+        if not geo:
+            continue
+        dates = sorted(k for k in row if re.match(r"\d{4}-\d{2}-\d{2}", k))[-36:]
+        metrics += [{"source": "zillow_zhvi", "geo": geo, "name": "home_value_index", "period": d[:7], "value": row[d], "unit": "usd"}
+                    for d in dates if row[d]]
+        if level != "county":
+            break
+    return [], metrics
 
 
 def fetch_fred(http: Http, cfg: dict, series: str = "MORTGAGE30US"):
@@ -395,7 +420,8 @@ def fetch_fred(http: Http, cfg: dict, series: str = "MORTGAGE30US"):
     for r in rows[-104:]:
         date = r.get("observation_date") or r.get("DATE")
         if r.get(series) not in (None, "", "."):
-            out.append({"source": "fred", "geo": "US", "name": series.lower(), "period": date, "value": r[series], "unit": "pct"})
+            out.append({"source": "fred", "geo": cfg["market"].get("metro_name", "US") if "HPI" in series else "US", "name": series.lower(), "period": date, "value": r[series],
+                        "unit": "pct" if "MORTGAGE" in series else "index"})
     return [], out
 
 

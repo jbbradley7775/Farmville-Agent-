@@ -19,5 +19,6 @@ The prompt the running agent uses is separate: `prompts/system_prompt.md`.
 ## Project facts
 - Python package `fmv/`. Commands: `python -m fmv seed | refresh | brief | daily | ask | chat | serve | status | search`.
 - Schedule: data refresh and a briefing every weekday (GitHub Action `daily-refresh.yml`, and the Claude scheduled task that writes the briefing in the feed).
+- Other markets: `markets/<name>/` holds a market's own config, prompt, seed and listings (Richmond is the first). Run with `FMV_CONFIG=markets/richmond/config.yaml python -m fmv ...`.
 - Config: `config.yaml`. Hand-collected listings: `imports/listings/*.csv`. Town GIS layers are saved to `data/gis/` (not committed).
 - The stack diagram: `docs/stack-diagram.png`, the owner's version 3 of 2026-12-09. It is the only version in the repo; use only this one.
